@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0D3B" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ABR Technologies" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>ABR Technologies Limited</title>
+    <link rel="icon" type="image/png" href="/abrlogo.png" />
+    <link rel="apple-touch-icon" href="/abrlogo.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              gray: {
+                750: '#1B2266',
+                850: '#131A5C',
+                950: '#0A0D3B',
+              },
+              brand: {
+                navy: '#0E134F',
+                'navy-light': '#2E3192',
+                'navy-dark': '#080B33',
+                gold: '#FFFFFF',
+                'gold-light': '#FFFFFF',
+                'gold-dark': '#C7C4E2',
+                bg: '#0A0D3B',
+                surface: '#111754',
+                text: '#FFFFFF',
+                muted: '#C7C4E2',
+              }
+            }
+          }
+        }
+      }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      /* Custom Scrollbar for sleek look */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #d1d5db;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #9ca3af;
+      }
+      .dark ::-webkit-scrollbar-thumb {
+        background: #4b5563;
+      }
+      .dark ::-webkit-scrollbar-thumb:hover {
+        background: #6b7280;
+      }
+      @media print {
+        .no-print {
+          display: none !important;
+        }
+        .print-only {
+          display: block !important;
+        }
+      }
+      .print-only {
+        display: none;
+      }
+      /* ── Messaging rich text ─────────────────────────────────────── */
+      .msg-rich ul { list-style: disc; padding-left: 1.25rem; }
+      .msg-rich ol { list-style: decimal; padding-left: 1.25rem; }
+      .msg-rich li { margin: 0.1rem 0; }
+      .msg-rich b, .msg-rich strong { font-weight: 700; }
+      .msg-rich i, .msg-rich em { font-style: italic; }
+      .msg-rich u { text-decoration: underline; }
+      .msg-rich.is-empty:before {
+        content: attr(data-placeholder);
+        color: #C7C4E2;
+        opacity: 0.65;
+        pointer-events: none;
+      }
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { scrollbar-width: none; }
+
+      /* ── Mobile / native feel (whole app) ───────────────────────── */
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        overflow-x: hidden;
+        overscroll-behavior-y: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, a, [role="button"], label, select, input[type="checkbox"] {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .no-tap-delay, .no-tap-delay * { touch-action: manipulation; }
+      /* iOS zooms the page when a focused input is under 16px */
+      @media (max-width: 1023px) {
+        input, select, textarea { font-size: 16px; }
+      }
+      .h-screen-dvh { height: 100vh; height: 100dvh; }
+      .min-h-screen-dvh { min-height: 100vh; min-height: 100dvh; }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+      .tabbar-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px)); }
+      .scroll-touch { -webkit-overflow-scrolling: touch; }
+      /* Nothing may push the page sideways on a phone. */
+      img, video, canvas, svg { max-width: 100%; }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "recharts": "https://esm.sh/recharts@^3.6.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
+    "html5-qrcode": "https://esm.sh/html5-qrcode@2.3.8",
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.39.3",
+    "qrcode": "https://esm.sh/qrcode@1.5.3",
+    "jspdf": "https://esm.sh/jspdf@2.5.1"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-brand-bg text-brand-text transition-colors duration-300">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

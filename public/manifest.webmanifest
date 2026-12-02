@@ -1,0 +1,15 @@
+{
+  "name": "ABR Technologies Inventory",
+  "short_name": "ABR",
+  "description": "ABR Technologies Limited — inventory, point of sale and staff messaging.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0D3B",
+  "theme_color": "#0A0D3B",
+  "icons": [
+    { "src": "/abrlogo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/abrlogo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
