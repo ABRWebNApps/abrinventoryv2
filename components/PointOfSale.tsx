@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { ReceiptModal } from './ReceiptModal';
 import { buildCustomerDisplayState, publishCustomerDisplay } from '../services/customerDisplay';
+import { openCustomerScreen } from '../services/customerScreenWindow';
 
 interface SaleMeta {
   customerId?: string;
@@ -637,7 +638,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => window.open('/customer-display', '_blank', 'noopener,noreferrer')}
+                onClick={() => { void openCustomerScreen(); }}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950"
               >
                 <ExternalLink size={16} />

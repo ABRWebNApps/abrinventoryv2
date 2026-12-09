@@ -16,8 +16,26 @@ const statusLabel: Record<string, string> = {
 
 export const CustomerDisplayScreen: React.FC<CustomerDisplayScreenProps> = ({ settings }) => {
   const [display, setDisplay] = useState<CustomerDisplayState | null>(() => readCustomerDisplay());
+  const [needsFullscreen, setNeedsFullscreen] = useState(false);
 
   useEffect(() => subscribeCustomerDisplay(setDisplay), []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => setNeedsFullscreen(!document.fullscreenElement);
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const goFullscreen = () => {
+    const request = document.documentElement.requestFullscreen;
+    if (!request) {
+      setNeedsFullscreen(false);
+      return;
+    }
+    request.call(document.documentElement).catch(() => setNeedsFullscreen(false));
+  };
 
   const companyName = display?.companyName || settings?.companyName || 'ABR Technologies Limited';
   const currencySymbol = display?.currencySymbol || settings?.currencySymbol || 'NGN ';
@@ -25,6 +43,15 @@ export const CustomerDisplayScreen: React.FC<CustomerDisplayScreenProps> = ({ se
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
+      {needsFullscreen ? (
+        <button
+          type="button"
+          onClick={goFullscreen}
+          className="fixed bottom-6 right-6 z-50 rounded-full border border-white/20 bg-white/10 px-5 py-3 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20"
+        >
+          Tap to go fullscreen
+        </button>
+      ) : null}
       <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-6 py-8 lg:px-10">
         <div className="mb-8 flex items-center justify-between border-b border-white/10 pb-5">
           <div>
