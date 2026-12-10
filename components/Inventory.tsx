@@ -512,7 +512,9 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
   // and stands down while another dialog is open.
   useEffect(() => {
     if (!isModalOpen || !formData.trackUnits) return;
-    if (isBarcodeDialogOpen || isBarcodeScannerOpen || unitsModalProduct) return;
+    // Never refocus the product-form field while another scan surface is on
+    // top of it, or a scan lands in the hidden field behind the modal.
+    if (isBarcodeDialogOpen || isBarcodeScannerOpen || unitsModalProduct || isUnitScanOpen) return;
     const refocus = () => {
       const active = document.activeElement as HTMLElement | null;
       const tag = active?.tagName;
@@ -1107,8 +1109,8 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                                       </p>
                                     ) : (
                                       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                                        <input type="text" inputMode="numeric" placeholder="IMEI 1" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei1 || ''} onChange={e => updateUnitField(unit.id, 'imei1', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
-                                        <input type="text" inputMode="numeric" placeholder="IMEI 2" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei2 || ''} onChange={e => updateUnitField(unit.id, 'imei2', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
+                                        <input type="text" autoComplete="off" placeholder="IMEI 1" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei1 || ''} onChange={e => updateUnitField(unit.id, 'imei1', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
+                                        <input type="text" autoComplete="off" placeholder="IMEI 2" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei2 || ''} onChange={e => updateUnitField(unit.id, 'imei2', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
                                         <input type="text" placeholder="Scan code" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.serial || ''} onChange={e => updateUnitField(unit.id, 'serial', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
                                       </div>
                                     )}
@@ -1334,7 +1336,6 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                   <input
                     ref={unitImeiRef}
                     type="text"
-                    inputMode="numeric"
                     autoComplete="off"
                     placeholder="IMEI 1 — 15 digits"
                     className="w-full rounded-xl border border-gray-700 bg-brand-surface px-3 py-3 font-mono text-brand-text outline-none focus:border-brand-gold"
@@ -1344,7 +1345,6 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                   />
                   <input
                     type="text"
-                    inputMode="numeric"
                     autoComplete="off"
                     placeholder="IMEI 2 — optional (dual SIM)"
                     className="w-full rounded-xl border border-gray-700 bg-brand-surface px-3 py-3 font-mono text-brand-text outline-none focus:border-brand-gold"
@@ -1438,8 +1438,8 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                               </p>
                             ) : (
                               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                                <input type="text" inputMode="numeric" placeholder="IMEI 1" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei1 || ''} onChange={e => updateUnitField(unit.id, 'imei1', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
-                                <input type="text" inputMode="numeric" placeholder="IMEI 2" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei2 || ''} onChange={e => updateUnitField(unit.id, 'imei2', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
+                                <input type="text" autoComplete="off" placeholder="IMEI 1" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei1 || ''} onChange={e => updateUnitField(unit.id, 'imei1', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
+                                <input type="text" autoComplete="off" placeholder="IMEI 2" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.imei2 || ''} onChange={e => updateUnitField(unit.id, 'imei2', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
                                 <input type="text" placeholder="Scan code" className="rounded-lg border border-gray-700 bg-brand-surface px-2 py-2 font-mono text-xs text-brand-text outline-none" value={unit.serial || ''} onChange={e => updateUnitField(unit.id, 'serial', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }} />
                               </div>
                             )}

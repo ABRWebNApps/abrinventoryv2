@@ -655,7 +655,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
               id="pos-scan-input"
               ref={scanInputRef}
               type="text"
-              inputMode="numeric"
+              autoComplete="off"
               autoFocus
               placeholder="Point the barcode scanner here, or type the number and press Enter"
               className="w-full bg-transparent font-mono text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
@@ -1177,19 +1177,19 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
             <form onSubmit={handleSaveNewCustomer} className="space-y-4 p-6">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Customer name</label>
-                <input required type="text" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" value={newCustomerData.name} onChange={(event) => setNewCustomerData({ ...newCustomerData, name: event.target.value })} />
+                <input required type="text" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400" value={newCustomerData.name} onChange={(event) => setNewCustomerData({ ...newCustomerData, name: event.target.value })} />
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
-                <input required type="email" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" value={newCustomerData.email} onChange={(event) => setNewCustomerData({ ...newCustomerData, email: event.target.value })} />
+                <input required type="email" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400" value={newCustomerData.email} onChange={(event) => setNewCustomerData({ ...newCustomerData, email: event.target.value })} />
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Phone</label>
-                <input required type="tel" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" value={newCustomerData.phone} onChange={(event) => setNewCustomerData({ ...newCustomerData, phone: event.target.value })} />
+                <input required type="tel" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400" value={newCustomerData.phone} onChange={(event) => setNewCustomerData({ ...newCustomerData, phone: event.target.value })} />
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Address (optional)</label>
-                <input type="text" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white" value={newCustomerData.address} onChange={(event) => setNewCustomerData({ ...newCustomerData, address: event.target.value })} />
+                <input type="text" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400" value={newCustomerData.address} onChange={(event) => setNewCustomerData({ ...newCustomerData, address: event.target.value })} />
               </div>
               <button type="submit" className="w-full rounded-2xl bg-slate-950 py-3 font-bold text-white transition hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white">
                 Save customer

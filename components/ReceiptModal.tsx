@@ -36,13 +36,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
                 <head>
                     <title>Receipt #${sale.id}</title>
                     <style>
-                        @page { size: 210mm 148mm; margin: 6mm; }
+                        @page { size: 4in 5.5in; margin: 0; }
                         html, body { margin: 0; }
                         body { font-family: 'Inter', sans-serif; background: #fff; color: #111827; }
-                        .receipt-paper { width: 100%; background: #fff; padding: 0; text-align: center; position: relative; overflow: hidden; }
-                        .receipt-accent { height: 4px; background: linear-gradient(90deg, #0E134F, #2E3192); border-radius: 999px; margin-bottom: 6px; }
-                        .header { margin-bottom: 8px; }
-                        .logo { max-height: 40px; margin: 0 auto 4px; display: block; }
+                        .receipt-paper { width: 4in; height: 5.5in; box-sizing: border-box; background: #fff; padding: 4mm; text-align: center; position: relative; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        .receipt-accent { height: 4px; background: linear-gradient(90deg, #0E134F, #2E3192); border-radius: 999px; margin-bottom: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        .header { margin-bottom: 6px; }
+                        .logo { max-height: 34px; max-width: 90%; margin: 0 auto 3px; display: block; object-fit: contain; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                         h1 { font-size: 15px; margin: 0; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
                         p { font-size: 9px; margin: 1px 0; color: #4b5563; }
                         .tagline { display: inline-block; margin-top: 4px; padding: 2px 8px; background: #EDEDF9; color: #0E134F; border-radius: 999px; font-size: 7px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -249,7 +249,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
               
               {/* Receipt Content - Simplified HTML structure for printing */}
               <div className="header mb-4">
-                 {settings.logoUrl && <img src={settings.logoUrl} alt="Logo" className="logo h-12 mx-auto mb-2 object-contain" />}
+                 <img src={settings.logoUrl || '/abrlogo.png'} alt="ABR" className="logo h-12 mx-auto mb-2 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/abrlogo.png'; }} />
                  <div className="receipt-accent"></div>
                  <h1 className="text-2xl font-bold uppercase">{RECEIPT_HEADER_NAME}</h1>
                  <p className="text-sm text-gray-600">{RECEIPT_HEADER_ADDRESS}</p>
