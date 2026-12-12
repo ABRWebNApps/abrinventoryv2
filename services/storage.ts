@@ -483,7 +483,16 @@ export const api = {
         const { error } = await supabase.from('settings').upsert({ id: 1, ...normalized });
         if (error) throw error;
       } catch(e) {
-        console.warn("DB write failed for settings", e);
+        // The Daily Summary flag lives in a column added by 0008_daily_summary.sql.
+        // On a DB where that migration has not been pasted, retry without it so a
+        // normal settings save never fails because of the new feature.
+        const { dailySummaryEnabled: _dailySummary, ...legacy } = normalized as any;
+        try {
+          const { error: retryError } = await supabase.from('settings').upsert({ id: 1, ...legacy });
+          if (retryError) throw retryError;
+        } catch(e2) {
+          console.warn("DB write failed for settings", e2);
+        }
       }
     }
     return normalized;

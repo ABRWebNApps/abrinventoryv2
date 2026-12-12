@@ -419,6 +419,12 @@ const App = () => {
     await api.upsertCustomer(c);
   };
   
+  const handleUpdateCustomer = async (c: Customer) => {
+    // Same id, same key — linked sales keep pointing at this record.
+    setCustomers(prev => prev.map(prevCustomer => prevCustomer.id === c.id ? c : prevCustomer));
+    await api.upsertCustomer(c);
+  };
+
   const handleDeleteCustomer = async (id: string) => {
     setCustomers(prev => prev.filter(c => c.id !== id));
     await api.deleteCustomer(id);
@@ -1004,9 +1010,9 @@ const App = () => {
               <PointOfSale products={products} customers={customers} onRecordSale={handleRecordSale} onAddCustomer={handleAddCustomer} settings={settings} currentUser={currentUser} sales={sales} units={units} />}
             
             {view === ViewState.CUSTOMERS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP') && 
-              <Customers customers={customers} onAddCustomer={handleAddCustomer} onDeleteCustomer={handleDeleteCustomer} />}
+              <Customers customers={customers} onAddCustomer={handleAddCustomer} onUpdateCustomer={handleUpdateCustomer} onDeleteCustomer={handleDeleteCustomer} />}
             
-            {view === ViewState.REPORTS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_SUPERVISOR') && <Reports sales={sales} isDarkMode={isDarkMode} settings={settings} />}
+            {view === ViewState.REPORTS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_SUPERVISOR') && <Reports sales={sales} products={products} isDarkMode={isDarkMode} settings={settings} />}
             
             {view === ViewState.STAFF && currentUser.role === 'ADMIN' && 
               <Staff users={users} logs={logs} onAddUser={handleAddUser} onUpdateUser={handleUpdateUser} onDeleteUser={handleDeleteUser} />}

@@ -1,26 +1,65 @@
 import React, { useState } from 'react';
 import { Customer } from '../types';
-import { User, Mail, Phone, Plus, Trash2, Search, X } from 'lucide-react';
+import { User, Mail, Phone, Plus, Trash2, Search, X, Pencil } from 'lucide-react';
 import { formatCurrency } from '../services/format';
 
 interface CustomersProps {
   customers: Customer[];
   onAddCustomer: (c: Customer) => void;
+  onUpdateCustomer: (c: Customer) => void;
   onDeleteCustomer: (id: string) => void;
 }
 
-export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onDeleteCustomer }) => {
+export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState<Partial<Customer>>({ name: '', email: '', phone: '' });
 
   const filtered = customers.filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
+  // Same form for both flows. Editing keeps the customer id (and totalSpent), so
+  // sales/invoices/reports that reference it stay linked.
+  const openAdd = () => {
+    setEditingId(null);
+    setFormData({ name: '', email: '', phone: '' });
+    setIsModalOpen(true);
+  };
+
+  const openEdit = (customer: Customer) => {
+    setEditingId(customer.id);
+    setFormData({
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone,
+      address: customer.address || '',
+      notes: customer.notes || '',
+      totalSpent: customer.totalSpent,
+    });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingId(null);
+    setFormData({ name: '', email: '', phone: '' });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddCustomer({ ...formData, id: Date.now().toString(), totalSpent: 0 } as Customer);
-    setIsModalOpen(false);
-    setFormData({ name: '', email: '', phone: '' });
+    if (editingId) {
+      const existing = customers.find(c => c.id === editingId);
+      onUpdateCustomer({
+        ...(existing as Customer),
+        ...(formData as Customer),
+        id: editingId,
+        totalSpent: existing?.totalSpent ?? formData.totalSpent ?? 0,
+      } as Customer);
+    } else {
+      onAddCustomer({ ...formData, id: Date.now().toString(), totalSpent: 0 } as Customer);
+    }
+    closeModal();
   };
 
   return (
@@ -37,7 +76,7 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
             onChange={e => setSearchTerm(e.target.value)}
           />
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-gray-900 dark:bg-brand-gold text-white dark:text-brand-navy px-5 py-3 rounded-xl hover:bg-brand-gold-dark dark:hover:bg-brand-gold-dark transition-colors shadow-lg shadow-gray-900/10 shadow-brand-gold/15">
+        <button onClick={openAdd} className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-gray-900 dark:bg-brand-gold text-white dark:text-brand-navy px-5 py-3 rounded-xl hover:bg-brand-gold-dark dark:hover:bg-brand-gold-dark transition-colors shadow-lg shadow-gray-900/10 shadow-brand-gold/15">
           <Plus size={18} /> <span>Add Customer</span>
         </button>
       </div>
@@ -68,9 +107,14 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
                 <span className="block text-xs text-gray-400">Total Spent</span>
                 <span className="font-bold text-brand-text">{formatCurrency(customer.totalSpent)}</span>
               </div>
-              <button onClick={() => onDeleteCustomer(customer.id)} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <Trash2 size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button onClick={() => openEdit(customer)} className="text-gray-400 hover:text-brand-gold transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg" title="Edit customer">
+                  <Pencil size={18} />
+                </button>
+                <button onClick={() => onDeleteCustomer(customer.id)} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                  <Trash2 size={18} />
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -83,8 +127,8 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
           <div className="bg-brand-surface w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-2xl animate-fade-in-up pb-8 sm:pb-6">
             <div className="w-12 h-1.5 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mb-6 sm:hidden"></div>
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-brand-text">Add New Customer</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={24} /></button>
+              <h2 className="text-xl font-bold text-brand-text">{editingId ? 'Edit Customer' : 'Add New Customer'}</h2>
+              <button onClick={closeModal} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={24} /></button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
@@ -100,7 +144,7 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
                 <input required type="tel" className="w-full px-4 py-3 border border-gray-700 bg-white dark:bg-gray-700 text-brand-navy dark:text-brand-text rounded-xl focus:ring-2 focus:ring-brand-gold/20 outline-none transition-all" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-3 text-brand-text/70 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl font-medium transition-colors">Cancel</button>
+                <button type="button" onClick={closeModal} className="flex-1 py-3 text-brand-text/70 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl font-medium transition-colors">Cancel</button>
                 <button type="submit" className="flex-1 py-3 text-brand-navy bg-brand-gold hover:bg-brand-gold-dark rounded-xl font-medium shadow-lg shadow-brand-gold/20 transition-colors">Save</button>
               </div>
             </form>

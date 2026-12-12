@@ -121,6 +121,9 @@ export interface AppSettings {
   logoUrl?: string;
   receiptPrefix?: string;
   receiptIdDigits?: number;
+  // Settings > Daily Summary toggle. Undefined (old rows / un-migrated DB) is
+  // treated as "on" so the manual report keeps working. See 0008 migration.
+  dailySummaryEnabled?: boolean;
 }
 
 export type UserRole = 'ADMIN' | 'SALES_REP' | 'INVENTORY_REP' | 'SALES_SUPERVISOR' | 'STOCK_MANAGER';

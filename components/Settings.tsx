@@ -31,7 +31,7 @@ export const Settings: React.FC<SettingsProps> = ({
     setFormData(settings);
   }, [settings]);
 
-  const handleChange = (field: keyof AppSettings, value: string | number) => {
+  const handleChange = (field: keyof AppSettings, value: string | number | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     setIsDirty(true);
     setSaveStatus('idle');
@@ -259,12 +259,20 @@ export const Settings: React.FC<SettingsProps> = ({
                 </button>
               </div>
               
-              <div className="flex items-center justify-between opacity-60 pointer-events-none">
+              <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-700 pt-6">
                 <div>
-                  <p className="font-medium text-brand-text">Email Notifications</p>
-                  <p className="text-sm text-brand-muted">Receive daily summary reports</p>
+                  <p className="font-medium text-brand-text">Daily Summary</p>
+                  <p className="text-sm text-brand-muted">Keep the daily summary report active. The report itself is always available in Reports.</p>
                 </div>
-                 <div className="h-6 w-11 bg-gray-200 rounded-full"></div>
+                <button
+                  type="button"
+                  onClick={() => handleChange('dailySummaryEnabled', !(formData.dailySummaryEnabled !== false))}
+                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-brand-gold focus:ring-offset-2 ${
+                    formData.dailySummaryEnabled !== false ? 'bg-brand-gold' : 'bg-gray-200'
+                  }`}
+                >
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${formData.dailySummaryEnabled !== false ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
               </div>
             </div>
           </div>
