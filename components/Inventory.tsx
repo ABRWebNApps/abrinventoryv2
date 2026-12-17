@@ -22,6 +22,11 @@ interface InventoryProps {
   onSaveUnits: (productId: string, units: ItemUnit[]) => Promise<void>;
   // Stock managers see and edit stock but must never see the cost price.
   canSeeCost?: boolean;
+  // Capability gates from services/permissions.ts. UI hiding is only half the
+  // rule — the api write paths re-check the same capability before writing.
+  canAdd?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 interface ScannedItem {
@@ -33,7 +38,7 @@ interface ScannedItem {
   description?: string;
 }
 
-export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, units, onSaveUnits, canSeeCost = true }) => {
+export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, units, onSaveUnits, canSeeCost = true, canAdd = true, canEdit = true, canDelete = true }) => {
   const [searchTerm, setSearchTerm] = useState('');
   // Inline "create a new category" flow inside the product modal.
   const [showNewCategory, setShowNewCategory] = useState(false);
@@ -352,6 +357,10 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
   };
 
   const handleOpenModal = (product?: Product) => {
+    // Second layer behind the hidden button: a role without the capability
+    // cannot open the form even by re-triggering it from the console.
+    if (!product && !canAdd) { alert('Your role cannot add products.'); return; }
+    if (product && !canEdit) { alert('Your role cannot edit product details or pricing.'); return; }
     setUnitProblems([]);
     setBulkNote('');
     setBulkText('');
@@ -443,7 +452,11 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
         // never a hand-typed value.
         stock: tracked ? inStockDraftCount : formData.stock,
         id: editingProduct ? editingProduct.id : crypto.randomUUID(),
-        stockDate: formData.stockDate ? new Date(formData.stockDate).toISOString() : new Date().toISOString()
+        // Timestamp comes from the machine clock at submit time, never from the
+        // form. Editing an existing product preserves the time it was stocked.
+        stockDate: editingProduct
+          ? (editingProduct.stockDate || new Date().toISOString())
+          : new Date().toISOString()
       } as Product;
       if (editingProduct) await onUpdateProduct(product);
       else await onAddProduct(product);
@@ -770,6 +783,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
             <Sparkles size={18} className="text-brand-gold text-brand-gold" />
             <span className="font-bold whitespace-nowrap">AI Receipt Scan</span>
           </button>
+          {canAdd && (
           <button 
             onClick={() => handleOpenModal()}
             className="flex items-center justify-center space-x-2 bg-gray-900 dark:bg-brand-gold text-white dark:text-brand-navy px-4 py-3 rounded-xl hover:bg-brand-gold-dark dark:hover:bg-brand-gold-dark transition-colors shadow-lg shadow-gray-900/10 shadow-brand-gold/15"
@@ -777,6 +791,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
             <Plus size={18} />
             <span className="font-medium whitespace-nowrap">Add Product</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -868,8 +883,12 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                   <button onClick={() => handleGenerateQR(product)} className="p-2 text-brand-muted hover:text-brand-gold hover:text-brand-gold hover:bg-brand-gold/10 dark:hover:bg-white/10 rounded-lg transition-colors" title="Generate QR Code"><QrCode size={16} /></button>
                 </div>
                 <div className="flex gap-1">
+                    {canEdit && (
                     <button onClick={() => handleOpenModal(product)} className="p-2 text-brand-muted hover:text-brand-gold hover:text-brand-gold hover:bg-brand-gold/5 hover:bg-brand-gold-dark/20 rounded-lg transition-colors"><Edit2 size={16} /></button>
+                    )}
+                    {canDelete && (
                     <button onClick={() => onDeleteProduct(product.id)} className="p-2 text-brand-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"><Trash2 size={16} /></button>
+                    )}
                 </div>
               </div>
             </div>
@@ -1151,8 +1170,12 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                       <input type="text" className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={formData.supplier} onChange={e => setFormData({...formData, supplier: e.target.value})} />
                     </div>
                      <div className="col-span-2 sm:col-span-1">
-                      <label className="block text-sm font-medium text-brand-text/80 mb-1">Stock Date</label>
-                      <input type="datetime-local" className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={formData.stockDate || ''} onChange={e => setFormData({...formData, stockDate: e.target.value})} />
+                      <label className="block text-sm font-medium text-brand-text/80 mb-1">Stock Date &amp; Time</label>
+                      {/* Automatic, read-only: the stocking timestamp is the
+                          computer's clock at the moment of the save, never a
+                          hand-picked value. An existing product keeps the time
+                          it was actually stocked. */}
+                      <input type="datetime-local" readOnly disabled className="w-full px-3 py-3 border border-gray-700 bg-brand-bg/40 text-brand-muted rounded-xl outline-none cursor-not-allowed" value={formData.stockDate || ''} />
                     </div>
                      <div className="col-span-2">
                       <label className="block text-sm font-medium text-brand-text/80 mb-1">Description</label>

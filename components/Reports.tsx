@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { AppSettings, Sale, Product } from '../types';
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend 
@@ -12,6 +12,10 @@ interface ReportsProps {
   products?: Product[];
   isDarkMode?: boolean;
   settings?: AppSettings;
+  // Which report kinds this role may open/generate. Sales Supervisor gets the
+  // summary views but NOT the downloadable sales report, so the kind selector
+  // and the Download button are both filtered by this list.
+  allowedKinds?: ReportKind[];
 }
 
 type RangeKey = 'day' | 'week' | 'month' | 'custom';
@@ -27,9 +31,15 @@ const parseInputDate = (value: string): Date | null => {
 };
 const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 
-export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, settings }) => {
+export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, settings, allowedKinds }) => {
+  // The role's permitted report kinds, in display order. Director gets all.
+  const kinds: ReportKind[] = (allowedKinds && allowedKinds.length ? allowedKinds : ['sales', 'daily', 'inventory']);
   const [rangeKey, setRangeKey] = useState<RangeKey>('day');
-  const [reportKind, setReportKind] = useState<ReportKind>('sales');
+  const [reportKind, setReportKind] = useState<ReportKind>(kinds[0]);
+  // A role that lands on a kind it cannot generate falls back to its first one.
+  useEffect(() => {
+    if (!kinds.includes(reportKind)) setReportKind(kinds[0]);
+  }, [kinds.join(','), reportKind]);
   const [customStart, setCustomStart] = useState(inputDate(new Date()));
   const [customEnd, setCustomEnd] = useState(inputDate(new Date()));
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
@@ -210,6 +220,9 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
   const hasData = reportKind === 'inventory' ? inventory.rows.length > 0 : filteredSales.length > 0;
 
   const handleDownload = () => {
+    // Last gate: a kind this role cannot generate is refused here too, so a
+    // console call cannot produce a forbidden report.
+    if (!kinds.includes(reportKind)) return;
     if (reportKind === 'inventory') return downloadInventoryCSV();
     if (reportKind === 'daily') return downloadDailyCSV();
     return downloadSalesCSV();
@@ -557,7 +570,7 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
             ['sales', 'Sales Report'],
             ['daily', 'Daily Summary'],
             ['inventory', 'Inventory Summary'],
-          ] as [ReportKind, string][]).map(([key, label]) => (
+          ] as [ReportKind, string][]).filter(([key]) => kinds.includes(key)).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setReportKind(key)}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { User, ActivityLog, UserRole } from '../types';
+import { ROLE_LABELS, ROLE_ORDER, roleLabel } from '../services/permissions';
 import { UserPlus, Search, Edit2, Trash2, Shield, Activity, X, Check, Lock, Ban, Key, Mail, RefreshCcw } from 'lucide-react';
 
 interface StaffProps {
@@ -162,7 +163,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                <div className="flex-1 space-y-2 mb-4">
                  <div className="flex items-center gap-2 text-sm text-brand-text/70">
                     <Shield size={16} className="text-gray-400" />
-                    <span>{user.role.replace('_', ' ')}</span>
+                    <span>{roleLabel(user.role)}</span>
                  </div>
                  {user.lastLogin && (
                     <div className="flex items-center gap-2 text-xs text-gray-400">
@@ -256,9 +257,9 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                <div>
                   <label className="block text-sm font-medium text-brand-text/80 mb-1">Role</label>
                   <select className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-gold/20" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as UserRole})}>
-                    <option value="ADMIN">Administrator</option>
-                    <option value="SALES_REP">Sales Representative</option>
-                    <option value="INVENTORY_REP">Inventory Representative</option>
+                    {ROLE_ORDER.map(r => (
+                      <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                    ))}
                   </select>
                </div>
 

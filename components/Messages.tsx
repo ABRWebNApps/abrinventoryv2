@@ -25,11 +25,12 @@ import {
 // and are data-driven — admin never sees or fills one.
 
 const ROLE_LABELS: Record<string, string> = {
-  ADMIN: 'Admin',
+  ADMIN: 'Director',
+  SALES_MANAGER: 'Sales Manager',
   SALES_REP: 'Sales Rep',
-  INVENTORY_REP: 'Inventory Rep',
+  INVENTORY_REP: 'Inventory Staff',
   SALES_SUPERVISOR: 'Sales Supervisor',
-  STOCK_MANAGER: 'Stock Manager',
+  STOCK_MANAGER: 'Inventory Manager',
 };
 
 const roleLabel = (role?: string) => ROLE_LABELS[role || ''] || (role || '').replace(/_/g, ' ');
@@ -77,7 +78,8 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
   const [error, setError] = useState('');
   const [activeRootId, setActiveRootId] = useState<string | null>(null);
 
-  // Compose (admin only)
+  // Compose: every role may start a direct conversation. Broadcast stays with
+  // the Director (enforced again in api.sendMessage and in the SQL RPC).
   const [isComposing, setIsComposing] = useState(false);
   const [mode, setMode] = useState<'direct' | 'broadcast'>('direct');
   const [recipientId, setRecipientId] = useState('');
@@ -287,7 +289,7 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
     }
   };
 
-  const recipients = users.filter(u => u.role !== 'ADMIN');
+  const recipients = users.filter(u => u.id !== currentUser.id);
   const rolesPresent = Array.from(new Set(users.map(u => u.role))).filter(r => r !== 'ADMIN') as UserRole[];
 
   const audienceLabel = (m: Message) => {
@@ -336,9 +338,9 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
                   <ClipboardList size={15} /> Report
                 </button>
               )}
-              {isAdmin && (
+              {(
                 <button
-                  onClick={() => { setIsComposing(true); setError(''); }}
+                  onClick={() => { setIsComposing(true); setMode('direct'); setError(''); }}
                   className="flex items-center gap-1.5 px-3 py-2 bg-brand-gold text-brand-navy text-sm font-bold rounded-lg hover:bg-brand-gold-light transition-colors"
                 >
                   <Plus size={16} /> New
@@ -537,7 +539,7 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
       </div>
 
       {/* ── Compose modal (admin) ────────────────────────────────── */}
-      {isAdmin && isComposing && (
+      {isComposing && (
         <div
           className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-stretch sm:items-center justify-center p-0 sm:p-4"
           onClick={e => { if (e.target === e.currentTarget) setIsComposing(false); }}
@@ -549,8 +551,8 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
             </div>
 
             <div className="px-5 py-4 space-y-4 overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 gap-2 bg-black/20 p-1 rounded-xl">
-                {(['direct', 'broadcast'] as const).map(m => (
+              <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-2 bg-black/20 p-1 rounded-xl`}>
+                {(['direct', 'broadcast'] as const).filter(m => isAdmin || m === 'direct').map(m => (
                   <button
                     key={m}
                     onClick={() => setMode(m)}

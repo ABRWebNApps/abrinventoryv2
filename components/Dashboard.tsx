@@ -246,7 +246,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ products, sales, isDarkMod
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-brand-text truncate">{sale.customerName || 'Guest'}</p>
-                    <p className="text-xs text-brand-muted">{new Date(sale.date).toLocaleDateString()}</p>
+                    <p className="text-xs text-brand-muted">{new Date(sale.date).toLocaleString()}</p>
                   </div>
                 </div>
                 <div className="text-right shrink-0">

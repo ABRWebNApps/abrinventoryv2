@@ -4,6 +4,7 @@ import { AppSettings, CartItem, Customer, PaymentStatus, Product, Sale, User, It
 import { validateBarcode } from '../services/barcode';
 import { unitLabel } from '../services/units';
 import { formatCurrency as sharedFormatCurrency } from '../services/format';
+import { can } from '../services/permissions';
 import {
   Banknote,
   Barcode,
@@ -104,7 +105,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
 
   const currencySymbol = settings?.currencySymbol || 'NGN ';
   const companyName = settings?.companyName || 'ABR Technologies Limited';
-  const canCompleteSale = currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP' || currentUser.role === 'SALES_SUPERVISOR';
+  const canCompleteSale = can(currentUser.role, 'sales.initiate');
 
   const formatCurrency = (amount: number) => sharedFormatCurrency(amount, currencySymbol);
   const getPrice = (item: CartItem) => (item.unitType === 'pack' ? item.pricePerPack || 0 : item.price);

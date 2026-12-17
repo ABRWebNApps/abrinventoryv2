@@ -1,5 +1,29 @@
 import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, AppNotification, ItemUnit, Message, MessageType } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
+import { can, normalizeRole } from './permissions';
+
+// Capability re-check inside the write paths. The UI already hides what a role
+// cannot do; this is the second layer so a tampered client calling api.*
+// directly still gets refused. NOTE: this is client-side (the app signs in
+// against its own `users` table with a localStorage session, see 0000 RLS
+// note) — it stops a modified bundle, not a raw PostgREST call with the
+// publishable key. Real server-side ACLs need Supabase auth.
+const sessionRole = (): string | null => {
+  try {
+    const raw = localStorage.getItem('currentUser');
+    if (!raw) return null;
+    const role = JSON.parse(raw)?.role;
+    return role ? normalizeRole(role) : null;
+  } catch {
+    return null;
+  }
+};
+
+const requireCap = (cap: Parameters<typeof can>[1], message: string) => {
+  const role = sessionRole();
+  if (role && can(role, cap)) return;
+  throw new Error(message);
+};
 
 const CANONICAL_COMPANY_NAME = 'ABR Technologies Limited';
 const CANONICAL_ADDRESS = 'NO 65 OTHURO ROAD OPPOSITE MADAM GHANA, OGHAREFE DELTA STATE NIGERIA';
@@ -185,7 +209,8 @@ export const api = {
           { id: 'u2', name: 'John Sales', email: 'sales@abrtechnologies.ng', password: 'password', role: 'SALES_REP', isActive: true },
           { id: 'u3', name: 'Sarah Stock', email: 'stock@abrtechnologies.ng', password: 'password', role: 'INVENTORY_REP', isActive: true },
           { id: 'u4', name: 'Ada Supervisor', email: 'supervisor@abrtechnologies.ng', password: 'password', role: 'SALES_SUPERVISOR', isActive: true },
-          { id: 'u5', name: 'Musa Stockroom', email: 'stockroom@abrtechnologies.ng', password: 'password', role: 'STOCK_MANAGER', isActive: true }
+          { id: 'u5', name: 'Musa Stockroom', email: 'stockroom@abrtechnologies.ng', password: 'password', role: 'STOCK_MANAGER', isActive: true },
+          { id: 'u6', name: 'Grace Manager', email: 'manager@abrtechnologies.ng', password: 'password', role: 'SALES_MANAGER', isActive: true }
         ]);
       }
     } catch (err) {
@@ -231,9 +256,11 @@ export const api = {
       try {
         const { data: existing } = await supabase.from('items').select('id').eq('id', dbProduct.id).maybeSingle();
         if (existing) {
+          requireCap('products.edit', 'Your role cannot edit product details or pricing.');
           const { error } = await supabase.from('items').update(payload).eq('id', dbProduct.id);
           if (error) throw error;
         } else {
+          requireCap('products.add', 'Your role cannot add products.');
           const { error } = await supabase.from('items').insert(payload);
           if (error) throw error;
         }
@@ -248,10 +275,12 @@ export const api = {
   async deleteProduct(id: string): Promise<void> {
     if (isSupabaseConfigured()) {
       try {
+        requireCap('products.delete', 'Your role cannot delete products.');
         const { error } = await supabase.from('items').delete().eq('id', id);
         if (error) throw error;
       } catch (e) { 
         console.warn("DB delete failed for product", e);
+        throw e;
       }
     }
   },
@@ -707,11 +736,14 @@ export const api = {
     const body = (payload.body || '').trim();
     if (!body) throw new Error('Message body is required.');
     if (body.length > 2000) throw new Error('Message is too long (2000 characters max).');
-    if (payload.type !== 'reply' && payload.sender.role !== 'ADMIN') {
-      throw new Error('Only an administrator can start a conversation.');
+    if (payload.type === 'broadcast' && payload.sender.role !== 'ADMIN') {
+      throw new Error('Only the Director can send a broadcast.');
+    }
+    if (payload.type === 'direct' && !payload.recipientId) {
+      throw new Error('Pick a recipient for a direct message.');
     }
     if (payload.reportType && payload.sender.role === 'ADMIN') {
-      throw new Error('An administrator does not submit reports.');
+      throw new Error('The Director does not submit reports.');
     }
     const sent: Message = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -764,6 +796,8 @@ export const DEMO_USERS: User[] = [
   { id: 'u3', name: 'Sarah Stock', email: 'stock@abrtechnologies.ng', password: 'password', role: 'INVENTORY_REP', isActive: true },
   { id: 'u4', name: 'Ada Supervisor', email: 'supervisor@abrtechnologies.ng', password: 'password', role: 'SALES_SUPERVISOR', isActive: true },
   { id: 'u5', name: 'Musa Stockroom', email: 'stockroom@abrtechnologies.ng', password: 'password', role: 'STOCK_MANAGER', isActive: true },
+  // Added with the six-role map: the only role that had no existing account.
+  { id: 'u6', name: 'Grace Manager', email: 'manager@abrtechnologies.ng', password: 'password', role: 'SALES_MANAGER', isActive: true },
 ];
 
 // Older addresses the demo accounts have been seeded with — accepted so sign-in

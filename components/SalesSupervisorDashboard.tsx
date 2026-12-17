@@ -3,6 +3,7 @@ import { Sale, User, Product, AppSettings } from '../types';
 import { ShoppingCart, UserPlus, FileText, TrendingUp, Calendar, Users, X, Download } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { formatCurrency as sharedFormatCurrency } from '../services/format';
+import { can } from '../services/permissions';
 
 interface Props {
   sales: Sale[];
@@ -22,6 +23,10 @@ const startOfWeek = (d: Date) => { const s = startOfDay(d); s.setDate(s.getDate(
 export const SalesSupervisorDashboard: React.FC<Props> = ({
   sales, users, settings, currentUser, onAddSalesRep, onNewSale
 }) => {
+  // Report exports and staff creation are capability-gated: a Sales Supervisor
+  // sees the summary but cannot generate the report or add accounts.
+  const canExport = can(currentUser.role, 'reports.sales');
+  const canAddStaff = can(currentUser.role, 'staff.manage');
   const [range, setRange] = useState<{ from: string; to: string }>({ from: '', to: '' });
   const [isRepModalOpen, setIsRepModalOpen] = useState(false);
   const [repForm, setRepForm] = useState({ name: '', email: '', password: '' });
@@ -127,18 +132,24 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
           className="flex items-center gap-2 px-4 py-2.5 bg-brand-gold text-brand-navy rounded-xl text-sm font-bold hover:bg-brand-gold-dark transition-colors">
           <ShoppingCart size={18} /> New Sale
         </button>
+        {canAddStaff && (
         <button onClick={() => setIsRepModalOpen(true)}
           className="flex items-center gap-2 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-xl text-sm font-medium hover:opacity-90 transition-opacity">
           <UserPlus size={18} /> Add Sales Rep
         </button>
+        )}
+        {canExport && (
         <button onClick={exportCsv}
           className="flex items-center gap-2 px-4 py-2.5 bg-brand-surface border border-gray-700 rounded-xl text-sm font-medium text-brand-text hover:border-brand-gold transition-colors">
           <Download size={18} /> CSV
         </button>
+        )}
+        {canExport && (
         <button onClick={exportPdf}
           className="flex items-center gap-2 px-4 py-2.5 bg-brand-surface border border-gray-700 rounded-xl text-sm font-medium text-brand-text hover:border-brand-gold transition-colors">
           <FileText size={18} /> PDF
         </button>
+        )}
       </div>
 
       {/* Summary */}

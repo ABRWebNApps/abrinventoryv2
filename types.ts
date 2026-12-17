@@ -126,7 +126,7 @@ export interface AppSettings {
   dailySummaryEnabled?: boolean;
 }
 
-export type UserRole = 'ADMIN' | 'SALES_REP' | 'INVENTORY_REP' | 'SALES_SUPERVISOR' | 'STOCK_MANAGER';
+export type UserRole = 'ADMIN' | 'SALES_MANAGER' | 'SALES_REP' | 'INVENTORY_REP' | 'SALES_SUPERVISOR' | 'STOCK_MANAGER';
 
 // In-app notification rows (notifications table). Only the stock manager
 // dashboard reads these today; the low-stock trigger fills them server-side.

@@ -17,20 +17,25 @@ import { CustomerDisplayScreen } from './components/CustomerDisplayScreen';
 import { Messages } from './components/Messages';
 import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare } from 'lucide-react';
 import { SUPABASE_SCHEMA_SQL } from './services/schema';
+import { can } from './services/permissions';
 
 // Single source of truth for which views a role may open. Anything not listed
 // here is unreachable for that role, including by setting state directly.
+// Capability detail (what a role may DO inside a view) lives in
+// services/permissions.ts and is passed down as props.
 const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
   ADMIN: [ViewState.DASHBOARD, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES],
+  SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES],
   SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES],
   INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES],
   SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES],
-  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.MESSAGES],
+  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES],
 };
 
 const defaultViewFor = (role: UserRole): ViewState => {
   switch (role) {
     case 'SALES_REP': return ViewState.SALES;
+    case 'SALES_MANAGER': return ViewState.SALES;
     case 'INVENTORY_REP': return ViewState.INVENTORY;
     case 'SALES_SUPERVISOR': return ViewState.SUPERVISOR;
     case 'STOCK_MANAGER': return ViewState.STOCK;
@@ -644,6 +649,11 @@ const App = () => {
       { view: ViewState.SALES, label: 'Sell', icon: ShoppingCart },
       { view: ViewState.MESSAGES, label: 'Messages', icon: MessageSquare },
     ],
+    SALES_MANAGER: [
+      { view: ViewState.SALES, label: 'Sell', icon: ShoppingCart },
+      { view: ViewState.REPORTS, label: 'Reports', icon: FileText },
+      { view: ViewState.MESSAGES, label: 'Messages', icon: MessageSquare },
+    ],
     SALES_REP: [
       { view: ViewState.SALES, label: 'Sell', icon: ShoppingCart },
       { view: ViewState.CUSTOMERS, label: 'Customers', icon: Users },
@@ -663,6 +673,7 @@ const App = () => {
     STOCK_MANAGER: [
       { view: ViewState.STOCK, label: 'Stock', icon: Boxes },
       { view: ViewState.INVENTORY, label: 'Items', icon: Package },
+      { view: ViewState.REPORTS, label: 'Reports', icon: FileText },
       { view: ViewState.MESSAGES, label: 'Messages', icon: MessageSquare },
     ],
   };
@@ -845,14 +856,14 @@ const App = () => {
         <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto custom-scrollbar">
           <NavItem viewTarget={ViewState.DASHBOARD} icon={LayoutDashboard} label="Overview" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER', 'SALES_SUPERVISOR']} />
-          <NavItem viewTarget={ViewState.SALES} icon={ShoppingCart} label="Sales / POS" allowedRoles={['ADMIN', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR']} />
+          <NavItem viewTarget={ViewState.SALES} icon={ShoppingCart} label="Sales / POS" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.CUSTOMERS} icon={Users} label="Customers" allowedRoles={['ADMIN', 'SALES_REP']} />
-          <NavItem viewTarget={ViewState.REPORTS} icon={FileText} label="Reports" allowedRoles={['ADMIN', 'SALES_SUPERVISOR']} />
+          <NavItem viewTarget={ViewState.REPORTS} icon={FileText} label="Reports" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.STAFF} icon={Shield} label="Staff" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SETTINGS} icon={SettingsIcon} label="Settings" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['STOCK_MANAGER']} />
-          <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
+          <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
         </nav>
 
         <div className="p-4 border-t border-gray-800 space-y-2">
@@ -1004,15 +1015,25 @@ const App = () => {
             {view === ViewState.DASHBOARD && currentUser.role === 'ADMIN' && <Dashboard products={products} sales={sales} isDarkMode={isDarkMode} />}
             
             {view === ViewState.INVENTORY && (currentUser.role === 'ADMIN' || currentUser.role === 'INVENTORY_REP' || currentUser.role === 'STOCK_MANAGER' || currentUser.role === 'SALES_SUPERVISOR') && 
-              <Inventory products={products} categories={categories} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onCreateCategory={handleCreateCategory} units={units} onSaveUnits={handleSaveUnits} canSeeCost={currentUser.role !== 'STOCK_MANAGER'} />}
+              <Inventory products={products} categories={categories} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onCreateCategory={handleCreateCategory} units={units} onSaveUnits={handleSaveUnits}
+                canAdd={can(currentUser.role, 'products.add')}
+                canEdit={can(currentUser.role, 'products.edit')}
+                canDelete={can(currentUser.role, 'products.delete')}
+                canSeeCost={can(currentUser.role, 'products.cost')} />}
             
-            {view === ViewState.SALES && 
+            {view === ViewState.SALES && ROLE_ACCESS[currentUser.role].includes(ViewState.SALES) &&
               <PointOfSale products={products} customers={customers} onRecordSale={handleRecordSale} onAddCustomer={handleAddCustomer} settings={settings} currentUser={currentUser} sales={sales} units={units} />}
             
             {view === ViewState.CUSTOMERS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP') && 
               <Customers customers={customers} onAddCustomer={handleAddCustomer} onUpdateCustomer={handleUpdateCustomer} onDeleteCustomer={handleDeleteCustomer} />}
             
-            {view === ViewState.REPORTS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_SUPERVISOR') && <Reports sales={sales} products={products} isDarkMode={isDarkMode} settings={settings} />}
+            {view === ViewState.REPORTS && ROLE_ACCESS[currentUser.role].includes(ViewState.REPORTS) &&
+              <Reports sales={sales} products={products} isDarkMode={isDarkMode} settings={settings}
+                allowedKinds={[
+                  ...(can(currentUser.role, 'reports.sales') ? ['sales' as const] : []),
+                  ...(can(currentUser.role, 'reports.daily') ? ['daily' as const] : []),
+                  ...(can(currentUser.role, 'reports.inventory') ? ['inventory' as const] : []),
+                ]} />}
             
             {view === ViewState.STAFF && currentUser.role === 'ADMIN' && 
               <Staff users={users} logs={logs} onAddUser={handleAddUser} onUpdateUser={handleUpdateUser} onDeleteUser={handleDeleteUser} />}
