@@ -15,21 +15,26 @@ import { SalesSupervisorDashboard } from './components/SalesSupervisorDashboard'
 import { StockManagerDashboard } from './components/StockManagerDashboard';
 import { CustomerDisplayScreen } from './components/CustomerDisplayScreen';
 import { Messages } from './components/Messages';
+import { Profile } from './components/Profile';
+import { Avatar } from './components/Avatar';
 import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare } from 'lucide-react';
 import { SUPABASE_SCHEMA_SQL } from './services/schema';
-import { can } from './services/permissions';
+import { can, roleLabel } from './services/permissions';
+import { saveAvatar } from './services/avatars';
 
 // Single source of truth for which views a role may open. Anything not listed
 // here is unreachable for that role, including by setting state directly.
 // Capability detail (what a role may DO inside a view) lives in
 // services/permissions.ts and is passed down as props.
 const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
-  ADMIN: [ViewState.DASHBOARD, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES],
-  SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES],
-  SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES],
-  INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES],
-  SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES],
-  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES],
+  ADMIN: [ViewState.DASHBOARD, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
+  SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
+  SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES, ViewState.PROFILE],
+  INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES, ViewState.PROFILE],
+  // No INVENTORY: a supervisor reads the inventory overview from Reports, it
+  // never manages stock or product records.
+  SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
+  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
 };
 
 const defaultViewFor = (role: UserRole): ViewState => {
@@ -452,6 +457,26 @@ const App = () => {
     if (currentUser) logActivity(currentUser, 'UPDATE_USER', `Updated user ${u.name}`);
     setUsers(prev => prev.map(user => user.id === u.id ? u : user));
     await api.upsertUser(u);
+    // Editing yourself (avatar, reset credentials) must refresh the live session
+    // or the header keeps showing the old picture until the next sign-in.
+    if (currentUser && currentUser.id === u.id) {
+      const next = { ...currentUser, ...u };
+      setCurrentUser(next);
+      try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch {}
+    }
+  };
+
+  // Only the profile PICTURE is self-service: it is written to users."avatarUrl"
+  // and mirrored into the local avatar cache so it renders immediately.
+  const handleSaveAvatar = async (dataUrl: string | null): Promise<boolean> => {
+    if (!currentUser) return false;
+    const avatarUrl = dataUrl || undefined;
+    const next = { ...currentUser, avatarUrl };
+    setCurrentUser(next);
+    try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch {}
+    setUsers(prev => prev.map(u => u.id === next.id ? { ...u, avatarUrl } : u));
+    logActivity(currentUser, 'UPDATE_PROFILE', avatarUrl ? 'Updated profile picture' : 'Removed profile picture');
+    return saveAvatar(currentUser.id, dataUrl);
   };
 
   const handleDeleteUser = async (id: string) => {
@@ -855,7 +880,7 @@ const App = () => {
 
         <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto custom-scrollbar">
           <NavItem viewTarget={ViewState.DASHBOARD} icon={LayoutDashboard} label="Overview" allowedRoles={['ADMIN']} />
-          <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER', 'SALES_SUPERVISOR']} />
+          <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.SALES} icon={ShoppingCart} label="Sales / POS" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.CUSTOMERS} icon={Users} label="Customers" allowedRoles={['ADMIN', 'SALES_REP']} />
           <NavItem viewTarget={ViewState.REPORTS} icon={FileText} label="Reports" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
@@ -864,6 +889,7 @@ const App = () => {
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
+          <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
         </nav>
 
         <div className="p-4 border-t border-gray-800 space-y-2">
@@ -970,22 +996,30 @@ const App = () => {
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                 className="flex items-center gap-3 pl-2 pr-4 py-1.5 rounded-full hover:bg-white/5 transition-colors"
               >
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-brand-gold/10 bg-brand-gold-dark text-brand-gold text-brand-gold flex items-center justify-center font-bold border-2 border-white dark:border-gray-600 shadow-sm">
-                   {currentUser.name.charAt(0).toUpperCase()}
-                </div>
+                <Avatar user={currentUser} size={38} ring="border-2 border-white dark:border-gray-600" className="sm:hidden" />
+                <Avatar user={currentUser} size={42} ring="border-2 border-white dark:border-gray-600" className="hidden sm:block" />
                 <div className="hidden sm:block text-left">
                   <p className="text-sm font-bold text-brand-text leading-none">{currentUser.name}</p>
-                  <p className="text-xs text-brand-muted mt-0.5">{currentUser.role.replace('_', ' ')}</p>
+                  <p className="text-xs text-brand-muted mt-0.5">{roleLabel(currentUser.role)}</p>
                 </div>
               </button>
               
               {isProfileMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-brand-surface rounded-xl shadow-xl border border-gray-800 overflow-hidden animate-fade-in z-50">
-                  <div className="px-4 py-3 border-b border-gray-800">
-                    <p className="text-sm font-semibold text-brand-text">{currentUser.name}</p>
-                    <p className="text-xs text-brand-muted truncate">{currentUser.email}</p>
+                  <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-3">
+                    <Avatar user={currentUser} size={36} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-brand-text truncate">{currentUser.name}</p>
+                      <p className="text-xs text-brand-muted truncate">{currentUser.email}</p>
+                    </div>
                   </div>
                   <div className="p-1">
+                    <button
+                      onClick={() => { setView(ViewState.PROFILE); setIsProfileMenuOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-brand-text/80 hover:bg-white/5 rounded-lg transition-colors"
+                    >
+                       <UserIcon size={16} /> My Profile
+                    </button>
                     <button 
                       onClick={handleLogout}
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
@@ -1014,7 +1048,7 @@ const App = () => {
           <div className="max-w-7xl mx-auto w-full">
             {view === ViewState.DASHBOARD && currentUser.role === 'ADMIN' && <Dashboard products={products} sales={sales} isDarkMode={isDarkMode} />}
             
-            {view === ViewState.INVENTORY && (currentUser.role === 'ADMIN' || currentUser.role === 'INVENTORY_REP' || currentUser.role === 'STOCK_MANAGER' || currentUser.role === 'SALES_SUPERVISOR') && 
+            {view === ViewState.INVENTORY && (currentUser.role === 'ADMIN' || currentUser.role === 'INVENTORY_REP' || currentUser.role === 'STOCK_MANAGER') && 
               <Inventory products={products} categories={categories} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onCreateCategory={handleCreateCategory} units={units} onSaveUnits={handleSaveUnits}
                 canAdd={can(currentUser.role, 'products.add')}
                 canEdit={can(currentUser.role, 'products.edit')}
@@ -1076,6 +1110,10 @@ const App = () => {
 
             {view === ViewState.MESSAGES && (
               <Messages currentUser={currentUser} users={users} onUnreadChange={setUnreadMessages} />
+            )}
+
+            {view === ViewState.PROFILE && (
+              <Profile currentUser={currentUser} onSaveAvatar={handleSaveAvatar} />
             )}
           </div>
         </div>

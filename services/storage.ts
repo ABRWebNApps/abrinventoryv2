@@ -1,6 +1,7 @@
 import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, AppNotification, ItemUnit, Message, MessageType } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { can, normalizeRole } from './permissions';
+import { saveAvatar } from './avatars';
 
 // Capability re-check inside the write paths. The UI already hides what a role
 // cannot do; this is the second layer so a tampered client calling api.*
@@ -451,7 +452,12 @@ export const api = {
       try {
         const { data, error } = await supabase.from('users').select('*');
         if (!error && data && data.length > 0) {
-            return data as User[];
+            // avatarUrl only exists once 0010 has been pasted; a missing column
+            // simply reads back undefined, it never fails the query.
+            return (data as any[]).map(r => ({
+              ...r,
+              avatarUrl: r.avatarUrl && String(r.avatarUrl).trim() ? String(r.avatarUrl) : undefined,
+            })) as User[];
         }
       } catch(e) {}
     }
@@ -461,12 +467,17 @@ export const api = {
 
   async upsertUser(user: User): Promise<User> {
     if (isSupabaseConfigured()) {
-      try { 
-        const { error } = await supabase.from('users').upsert(user);
+      // avatarUrl is stripped from the row payload: the column ships in 0010 and
+      // an un-pasted migration would otherwise fail EVERY staff save with
+      // PGRST204. The picture goes through saveAvatar(), which tolerates that.
+      const { avatarUrl, ...row } = user as any;
+      try {
+        const { error } = await supabase.from('users').upsert(row);
         if (error) throw error;
       } catch(e) {
         console.warn("DB write failed for user", e);
       }
+      if (avatarUrl !== undefined) await saveAvatar(user.id, avatarUrl || null);
     }
     return user;
   },
@@ -645,6 +656,9 @@ export const api = {
   // RPC so the role is forced server-side: even a tampered client cannot mint
   // an ADMIN/STOCK_MANAGER/etc. account through this path.
   async createSalesRep(payload: { name: string; email: string; password: string }): Promise<User> {
+    // Only the Director creates accounts. The RPC also hardcodes the role it
+    // creates, so a tampered request cannot mint anything but a sales rep.
+    requireCap('staff.manage', 'Only the Director can create staff accounts.');
     if (isSupabaseConfigured()) {
       const { data, error } = await supabase.rpc('create_sales_rep', {
         p_name: payload.name, p_email: payload.email, p_password: payload.password

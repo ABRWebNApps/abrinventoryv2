@@ -4,6 +4,7 @@ import { ShoppingCart, UserPlus, FileText, TrendingUp, Calendar, Users, X, Downl
 import jsPDF from 'jspdf';
 import { formatCurrency as sharedFormatCurrency } from '../services/format';
 import { can } from '../services/permissions';
+import { Avatar } from './Avatar';
 
 interface Props {
   sales: Sale[];
@@ -222,7 +223,12 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
                   </td>
                   <td className="px-5 py-3 font-semibold text-brand-text whitespace-nowrap">{money(s.totalAmount)}</td>
                   <td className="px-5 py-3 text-brand-muted whitespace-nowrap">{new Date(s.date).toLocaleString()}</td>
-                  <td className="px-5 py-3 text-brand-text whitespace-nowrap">{s.staffName || '—'}</td>
+                  <td className="px-5 py-3 text-brand-text whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <Avatar user={users.find(u => u.id === s.staffId || u.name === s.staffName) || { id: s.staffId, name: s.staffName }} size={24} />
+                      <span>{s.staffName || '—'}</span>
+                    </div>
+                  </td>
                   <td className="px-5 py-3">
                     <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${
                       s.status === 'PAID' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
@@ -245,7 +251,8 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
         <h3 className="text-lg font-semibold text-brand-text mb-3">Sales Reps ({reps.length})</h3>
         <div className="flex flex-wrap gap-2">
           {reps.map(r => (
-            <span key={r.id} className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-sm text-brand-text">
+            <span key={r.id} className="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-700 text-sm text-brand-text">
+              <Avatar user={r} size={26} />
               {r.name} <span className="text-brand-muted">· {r.email}</span>
             </span>
           ))}

@@ -149,6 +149,9 @@ export interface User {
   role: UserRole;
   isActive: boolean;
   lastLogin?: string;
+  // Small square data URL (256px JPEG). Only the picture is self-service; the
+  // rest of the account belongs to the Director. See services/avatars.ts.
+  avatarUrl?: string;
 }
 
 export interface ActivityLog {
@@ -206,5 +209,6 @@ export enum ViewState {
   STAFF = 'STAFF',
   SUPERVISOR = 'SUPERVISOR',
   STOCK = 'STOCK',
-  MESSAGES = 'MESSAGES'
+  MESSAGES = 'MESSAGES',
+  PROFILE = 'PROFILE'
 }

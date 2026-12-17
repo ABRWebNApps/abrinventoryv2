@@ -3,6 +3,7 @@ import { Message, User, UserRole } from '../types';
 import { api } from '../services/storage';
 import { uploadAttachment, getAttachments } from '../services/attachments';
 import { templateFor, reportSummary, ReportTemplate } from '../services/reportTemplates';
+import { Avatar } from './Avatar';
 import { RichEditor, RichEditorHandle, RichBody } from './RichEditor';
 import { AttachmentChips, AttachButton, AttachmentList, useAttachmentQueue } from './Attachments';
 import { ReportTemplateModal } from './ReportTemplateModal';
@@ -368,10 +369,13 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  <div className={`mt-0.5 shrink-0 ${t.root.type === 'broadcast' ? 'text-brand-gold' : 'text-brand-muted'}`}>
-                    {t.root.type === 'broadcast' ? <Megaphone size={16} />
-                      : t.root.report_type ? <FileSpreadsheet size={16} />
-                      : <MessageSquare size={16} />}
+                  <div className="relative shrink-0">
+                    <Avatar user={users.find(u => u.id === t.root.sender_id) || { id: t.root.sender_id, name: t.root.sender_name }} size={34} />
+                    <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center bg-brand-surface ${t.root.type === 'broadcast' ? 'text-brand-gold' : 'text-brand-muted'}`}>
+                      {t.root.type === 'broadcast' ? <Megaphone size={11} />
+                        : t.root.report_type ? <FileSpreadsheet size={11} />
+                        : <MessageSquare size={11} />}
+                    </span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -417,6 +421,7 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
                 <button onClick={() => setActiveRootId(null)} className="lg:hidden p-1 -ml-1 text-brand-muted hover:text-brand-text">
                   <ArrowLeft size={18} />
                 </button>
+                <Avatar user={users.find(u => u.id === active.root.sender_id) || { id: active.root.sender_id, name: active.root.sender_name }} size={34} />
                 <div className="min-w-0 flex-1">
                   <h3 className="font-bold text-brand-text truncate">
                     {active.root.title || (active.root.type === 'broadcast' ? 'Announcement' : active.root.sender_name)}

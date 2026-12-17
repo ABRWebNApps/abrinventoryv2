@@ -68,10 +68,11 @@ export const ROLE_CAPABILITIES: Record<UserRole, Capability[]> = {
   // Add products, inventory summary/report, edit details AND pricing.
   // NOT: delete products, staff.
   STOCK_MANAGER: ['products.add', 'products.edit', 'products.cost', 'reports.inventory', 'messages.send'],
-  // Initiate sales, view the sales summary. BNF kept its existing Inventory and
-  // Reports access (add/edit/delete products, every report kind) — the spec's
-  // "not allowed" column was a proposal, and he said add, don't remove.
-  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'products.add', 'products.edit', 'products.delete', 'products.cost', 'reports.sales', 'reports.daily', 'reports.inventory', 'staff.manage', 'messages.send'],
+  // Initiate sales, view the sales summary, every report kind (including the
+  // inventory overview) — but NO inventory management: no products.add/edit/
+  // delete, no cost, and no staff creation. The Inventory page itself is not
+  // in SALES_SUPERVISOR's ROLE_ACCESS.
+  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'reports.inventory', 'messages.send'],
   // Initiate sales only (it may OPEN the till, but cannot complete a sale).
   SALES_REP: ['sales.initiate', 'messages.send'],
   // Add new inventory only. No pricing/detail edits, no delete, no reports.

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { User, ActivityLog, UserRole } from '../types';
 import { ROLE_LABELS, ROLE_ORDER, roleLabel } from '../services/permissions';
-import { UserPlus, Search, Edit2, Trash2, Shield, Activity, X, Check, Lock, Ban, Key, Mail, RefreshCcw, Eye, EyeOff } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { fileToAvatarDataUrl } from '../services/avatars';
+import { UserPlus, Search, Edit2, Trash2, Shield, Activity, X, Check, Lock, Ban, Key, Mail, RefreshCcw, Eye, EyeOff, Camera } from 'lucide-react';
 
 interface StaffProps {
   users: User[];
@@ -20,6 +22,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
   // staff member out. Both share one visibility flag.
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
+  const pictureRef = useRef<HTMLInputElement>(null);
   
   const [formData, setFormData] = useState<Partial<User>>({
     name: '',
@@ -147,12 +150,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
             <div key={user.id} className={`bg-brand-surface p-5 rounded-2xl border shadow-sm flex flex-col hover:shadow-md transition-shadow ${!user.isActive ? 'border-red-200 dark:border-red-900/50 opacity-75' : 'border-gray-800'}`}>
                <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-3">
-                     <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${
-                        user.role === 'ADMIN' ? 'bg-brand-navy' :
-                        user.role === 'SALES_REP' ? 'bg-green-600' : 'bg-orange-600'
-                     }`}>
-                        {user.name.charAt(0).toUpperCase()}
-                     </div>
+                     <Avatar user={user} size={44} ring="ring-2 ring-brand-gold/20" />
                      <div>
                        <h3 className="font-bold text-brand-text">{user.name}</h3>
                        <p className="text-xs text-brand-muted">{user.email}</p>
@@ -229,7 +227,10 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                        {new Date(log.timestamp).toLocaleString()}
                      </td>
                      <td className="px-6 py-4 font-medium text-brand-text">
-                       {log.userName}
+                       <div className="flex items-center gap-2">
+                         <Avatar user={users.find(u => u.id === log.userId) || { id: log.userId, name: log.userName }} size={26} />
+                         <span>{log.userName}</span>
+                       </div>
                      </td>
                      <td className="px-6 py-4 text-brand-gold text-brand-gold font-medium">
                        {log.action}
@@ -260,6 +261,47 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
                
+               {/* Staff picture — the Director sets it here; the staff member can
+                   also change only this on their own My Profile page. */}
+               <div className="flex items-center gap-4">
+                  <Avatar user={{ id: editingUser?.id || 'new', name: formData.name || 'New staff', avatarUrl: formData.avatarUrl }} size={56} ring="ring-2 ring-brand-gold/30" />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => pictureRef.current?.click()}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-700 text-sm font-medium text-brand-text hover:border-brand-gold transition-colors"
+                    >
+                      <Camera size={16} /> {formData.avatarUrl ? 'Change photo' : 'Add photo'}
+                    </button>
+                    {formData.avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, avatarUrl: undefined })}
+                        className="px-3 py-2 rounded-xl border border-gray-700 text-sm font-medium text-brand-muted hover:text-red-400 hover:border-red-800 transition-colors"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={pictureRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async e => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const dataUrl = await fileToAvatarDataUrl(file);
+                        setFormData(prev => ({ ...prev, avatarUrl: dataUrl }));
+                      } catch (err: any) {
+                        alert(err?.message || 'Could not use that image.');
+                      }
+                    }}
+                  />
+               </div>
+
                <div>
                   <label className="block text-sm font-medium text-brand-text/80 mb-1">Full Name</label>
                   <input required type="text" className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400 focus:ring-2 focus:ring-brand-gold/20" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
