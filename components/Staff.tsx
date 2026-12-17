@@ -277,13 +277,13 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
 
                {/* Credentials Section */}
                <div className="p-4 bg-brand-gold/5 bg-brand-gold-dark/10 rounded-xl border border-white/15 dark:border-white/15 space-y-4">
-                 <div className="flex items-center gap-2 text-brand-navy-light dark:text-brand-gold mb-1">
+                 <div className="flex items-center gap-2 text-white dark:text-white mb-1">
                     <Key size={16} />
                     <span className="text-xs font-bold uppercase tracking-wider">Login Credentials</span>
                  </div>
                  
                  <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1 uppercase">Login Email</label>
+                    <label className="block text-xs font-semibold text-white dark:text-white mb-1 uppercase">Login Email</label>
                     <div className="relative">
                       <input required type="email" className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                       <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -291,7 +291,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                  </div>
 
                  <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1 uppercase">
+                    <label className="block text-xs font-semibold text-white dark:text-white mb-1 uppercase">
                        {editingUser ? 'Reset Password' : 'Password'}
                     </label>
                     <div className="relative">
