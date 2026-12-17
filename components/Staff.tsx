@@ -112,7 +112,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
               <input 
                 type="text" 
                 placeholder={activeTab === 'users' ? "Search staff..." : "Search logs..."}
-                className="w-full pl-10 pr-4 py-2.5 bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm"
+                className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
               />
@@ -250,15 +250,15 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                
                <div>
                   <label className="block text-sm font-medium text-brand-text/80 mb-1">Full Name</label>
-                  <input required type="text" className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-gold/20" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                  <input required type="text" className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400 focus:ring-2 focus:ring-brand-gold/20" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
                </div>
 
                {/* Role Selection */}
                <div>
                   <label className="block text-sm font-medium text-brand-text/80 mb-1">Role</label>
-                  <select className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-gold/20" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as UserRole})}>
+                  <select className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-700 rounded-xl outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-gold/20" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as UserRole})}>
                     {ROLE_ORDER.map(r => (
-                      <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                      <option key={r} value={r} className="bg-white text-slate-900 dark:bg-gray-700 dark:text-white">{ROLE_LABELS[r]}</option>
                     ))}
                   </select>
                </div>
@@ -273,7 +273,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                  <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1 uppercase">Login Email</label>
                     <div className="relative">
-                      <input required type="email" className="w-full pl-10 pr-4 py-2.5 bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                      <input required type="email" className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                       <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     </div>
                  </div>
@@ -286,7 +286,7 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                       <input 
                         type="password" 
                         placeholder={editingUser ? "Enter new password to reset" : "Set password"} 
-                        className="w-full pl-10 pr-4 py-2.5 bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm" 
+                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400" 
                         value={formData.password} 
                         onChange={e => setFormData({...formData, password: e.target.value})} 
                       />
