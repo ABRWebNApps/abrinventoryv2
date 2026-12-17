@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { User, ActivityLog, UserRole } from '../types';
 import { ROLE_LABELS, ROLE_ORDER, roleLabel } from '../services/permissions';
-import { UserPlus, Search, Edit2, Trash2, Shield, Activity, X, Check, Lock, Ban, Key, Mail, RefreshCcw } from 'lucide-react';
+import { UserPlus, Search, Edit2, Trash2, Shield, Activity, X, Check, Lock, Ban, Key, Mail, RefreshCcw, Eye, EyeOff } from 'lucide-react';
 
 interface StaffProps {
   users: User[];
@@ -16,6 +16,10 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  // Password entry: eye toggle + a second field so a typo cannot lock a new
+  // staff member out. Both share one visibility flag.
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   
   const [formData, setFormData] = useState<Partial<User>>({
     name: '',
@@ -49,6 +53,8 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
         isActive: true
       });
     }
+    setShowPassword(false);
+    setConfirmPassword('');
     setIsModalOpen(true);
   };
 
@@ -61,6 +67,12 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // A typed password must be repeated: a typo here is what locks a new staff
+    // member out of the POS, and the Director cannot see the stored value.
+    if (formData.password && formData.password !== confirmPassword) {
+      alert('The two passwords do not match.');
+      return;
+    }
     if (editingUser) {
       // If password field is empty, keep old password
       const updatedUser = { 
@@ -284,14 +296,37 @@ export const Staff: React.FC<StaffProps> = ({ users, logs, onAddUser, onUpdateUs
                     </label>
                     <div className="relative">
                       <input 
-                        type="password" 
+                        type={showPassword ? 'text' : 'password'} 
                         placeholder={editingUser ? "Enter new password to reset" : "Set password"} 
-                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400" 
+                        className="w-full pl-10 pr-12 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400" 
                         value={formData.password} 
                         onChange={e => setFormData({...formData, password: e.target.value})} 
                       />
                       <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(v => !v)}
+                        title={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 min-w-9 min-h-9 flex items-center justify-center text-gray-400 hover:text-brand-gold rounded-lg transition-colors"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
                     </div>
+
+                    <div className="relative mt-2">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Re-enter password"
+                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-brand-surface border border-gray-700 rounded-xl outline-none focus:border-brand-gold text-sm text-slate-900 placeholder:text-slate-400 dark:text-white dark:placeholder:text-gray-400"
+                        value={confirmPassword}
+                        onChange={e => setConfirmPassword(e.target.value)}
+                      />
+                      <RefreshCcw size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    </div>
+                    {confirmPassword.length > 0 && formData.password !== confirmPassword && (
+                      <p className="text-[11px] text-red-400 mt-1 ml-1">Passwords do not match.</p>
+                    )}
                     {editingUser && <p className="text-[10px] text-gray-400 mt-1 ml-1">Leave blank to keep current password</p>}
                  </div>
                </div>
