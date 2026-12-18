@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { ViewState, Product, Customer, Sale, CartItem, AppSettings, PaymentStatus, User, UserRole, ActivityLog, Category, AppNotification, ItemUnit } from './types';
+import { ViewState, Product, Customer, Sale, CartItem, AppSettings, PaymentStatus, User, UserRole, ActivityLog, Category, AppNotification, ItemUnit, Supplier } from './types';
 import { api, DEFAULTS, logActivity } from './services/storage';
+import { IDLE_TIMEOUT_MS, readSessionUser, writeSessionUser, clearSessionUser, purgeLegacyAuth, emitAuthEvent, subscribeAuthEvents } from './services/session';
 import { supabase, isSupabaseConfigured } from './services/supabase';
 import { dbToProduct, dbToUnit } from './services/storage';
 import { Dashboard } from './components/Dashboard';
@@ -52,10 +53,13 @@ const App = () => {
   const isCustomerDisplayRoute = typeof window !== 'undefined' && window.location.pathname === '/customer-display';
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [view, setView] = useState<ViewState>(ViewState.DASHBOARD);
+  // Shown on the login screen after an inactivity logout.
+  const [authNotice, setAuthNotice] = useState('');
   
   // Data State
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULTS.SETTINGS);
   const [users, setUsers] = useState<User[]>([]);
@@ -122,14 +126,15 @@ const App = () => {
           }
       }
 
-      const [prod, cust, sale, sett, usr, lg, unitRows] = await Promise.all([
+      const [prod, cust, sale, sett, usr, lg, unitRows, sup] = await Promise.all([
         api.getProducts(),
         api.getCustomers(),
         api.getSales(),
         api.getSettings(),
         api.getUsers(),
         api.getLogs(),
-        api.getUnits()
+        api.getUnits(),
+        api.getSuppliers()
       ]);
       
       setProducts(prod);
@@ -139,6 +144,7 @@ const App = () => {
       setUsers(usr);
       setLogs(lg);
       setUnits(unitRows);
+      setSuppliers(sup);
       
     } catch (err) {
       console.error("Failed to load data", err);
@@ -161,11 +167,13 @@ const App = () => {
       loadData();
   };
 
-  // Auth Persistence
+  // Auth Persistence — session-scoped only (sessionStorage). Closing the
+  // browser or shutting down the PC drops it; reopening lands on login.
   useEffect(() => {
-    const storedUser = localStorage.getItem('currentUser');
+    purgeLegacyAuth();
+    const storedUser = readSessionUser<User>();
     if (storedUser) {
-      setCurrentUser(JSON.parse(storedUser));
+      setCurrentUser(storedUser);
     }
     loadData();
 
@@ -231,8 +239,11 @@ const App = () => {
 
   const handleLogin = (user: User) => {
     setCurrentUser(user);
-    localStorage.setItem('currentUser', JSON.stringify(user));
+    setAuthNotice('');
+    writeSessionUser(user);
     setView(defaultViewFor(user.role));
+    // Server-side session (expires after 10 minutes unless pinged).
+    void api.startSession(user.id);
   };
 
   // Keep the Messages nav badge correct for every role even before the Messages
@@ -326,15 +337,56 @@ const App = () => {
     if (currentUser) logActivity(currentUser, 'ADD_USER', `Created sales rep ${rep.name}`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = (reason: 'manual' | 'idle' = 'manual') => {
     if (currentUser) {
-      logActivity(currentUser, 'LOGOUT', 'User logged out');
+      logActivity(currentUser, 'LOGOUT', reason === 'idle' ? 'Logged out due to inactivity' : 'User logged out');
     }
     setCurrentUser(null);
-    localStorage.removeItem('currentUser');
+    clearSessionUser();
+    void api.endSession();
+    // Tell every other open tab to drop its session too.
+    emitAuthEvent('logout', reason);
+    if (reason === 'idle') setAuthNotice('Logged out due to inactivity.');
     setIsProfileMenuOpen(false);
     setView(ViewState.DASHBOARD);
   };
+
+  // Idle logout: 10 minutes without mouse/click/key/scroll/touch activity.
+  // Activity resets the timer. The server session is pinged while active and
+  // its expiry is enforced in SQL (app_sessions), so tampering with the
+  // client timer does not keep the session alive.
+  useEffect(() => {
+    if (!currentUser) return;
+    let idleTimer: number | undefined;
+    const resetIdle = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => handleLogout('idle'), IDLE_TIMEOUT_MS);
+    };
+    const activityEvents = ['mousemove', 'mousedown', 'click', 'keydown', 'scroll', 'touchstart'];
+    activityEvents.forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
+    resetIdle();
+
+    const pingTimer = window.setInterval(async () => {
+      const alive = await api.pingSession();
+      if (alive === false) handleLogout('idle');
+    }, 30000);
+
+    return () => {
+      window.clearTimeout(idleTimer);
+      window.clearInterval(pingTimer);
+      activityEvents.forEach(ev => window.removeEventListener(ev, resetIdle));
+    };
+  }, [currentUser?.id]);
+
+  // Logging out in one tab must log out the others (localStorage 'storage'
+  // events fire in every other tab of this origin).
+  useEffect(() => subscribeAuthEvents((reason) => {
+    if (reason === 'idle') setAuthNotice('Logged out due to inactivity.');
+    clearSessionUser();
+    setCurrentUser(null);
+    setIsProfileMenuOpen(false);
+    setView(ViewState.DASHBOARD);
+  }), []);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -425,8 +477,20 @@ const App = () => {
   };
   
   const handleAddCustomer = async (c: Customer) => {
+    // Server-side (api.upsertCustomer) re-checks the same capability.
+    if (!currentUser || !can(currentUser.role, 'customers.create')) {
+      throw new Error('Your role cannot add customers.');
+    }
     setCustomers(prev => [...prev, c]);
     await api.upsertCustomer(c);
+  };
+
+  // Inventory Manager (and Director) create suppliers here.
+  const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; email?: string; address?: string }) => {
+    const created = await api.createSupplier(payload);
+    setSuppliers(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+    if (currentUser) logActivity(currentUser, 'ADD_SUPPLIER', `Added supplier ${created.name}`);
+    return created;
   };
   
   const handleUpdateCustomer = async (c: Customer) => {
@@ -462,7 +526,7 @@ const App = () => {
     if (currentUser && currentUser.id === u.id) {
       const next = { ...currentUser, ...u };
       setCurrentUser(next);
-      try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch {}
+      writeSessionUser(next);
     }
   };
 
@@ -473,7 +537,7 @@ const App = () => {
     const avatarUrl = dataUrl || undefined;
     const next = { ...currentUser, avatarUrl };
     setCurrentUser(next);
-    try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch {}
+    writeSessionUser(next);
     setUsers(prev => prev.map(u => u.id === next.id ? { ...u, avatarUrl } : u));
     logActivity(currentUser, 'UPDATE_PROFILE', avatarUrl ? 'Updated profile picture' : 'Removed profile picture');
     return saveAvatar(currentUser.id, dataUrl);
@@ -549,6 +613,7 @@ const App = () => {
       amountPaid: saleMeta.amountPaid,
       balance: saleMeta.balance,
       paymentMethod: saleMeta.paymentMethod,
+      receivingBank: saleMeta.receivingBank,
       status: saleMeta.status,
       dueDate: saleMeta.dueDate,
       notes: saleMeta.notes,
@@ -838,7 +903,7 @@ const App = () => {
   }
 
   if (!currentUser) {
-    return <LandingPage onLogin={handleLogin} isDarkMode={isDarkMode} toggleTheme={() => setIsDarkMode(!isDarkMode)} />;
+    return <LandingPage onLogin={handleLogin} notice={authNotice} isDarkMode={isDarkMode} toggleTheme={() => setIsDarkMode(!isDarkMode)} />;
   }
 
   // --- RENDER MAIN APP ---
@@ -1021,7 +1086,7 @@ const App = () => {
                        <UserIcon size={16} /> My Profile
                     </button>
                     <button 
-                      onClick={handleLogout}
+                      onClick={() => handleLogout('manual')}
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                     >
                        <LogOut size={16} /> Logout
@@ -1053,13 +1118,17 @@ const App = () => {
                 canAdd={can(currentUser.role, 'products.add')}
                 canEdit={can(currentUser.role, 'products.edit')}
                 canDelete={can(currentUser.role, 'products.delete')}
-                canSeeCost={can(currentUser.role, 'products.cost')} />}
+                canSeeCost={can(currentUser.role, 'products.cost')}
+                suppliers={suppliers}
+                onAddSupplier={handleAddSupplier}
+                canAddSupplier={can(currentUser.role, 'suppliers.create')} />}
             
             {view === ViewState.SALES && ROLE_ACCESS[currentUser.role].includes(ViewState.SALES) &&
               <PointOfSale products={products} customers={customers} onRecordSale={handleRecordSale} onAddCustomer={handleAddCustomer} settings={settings} currentUser={currentUser} sales={sales} units={units} />}
             
             {view === ViewState.CUSTOMERS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP') && 
-              <Customers customers={customers} onAddCustomer={handleAddCustomer} onUpdateCustomer={handleUpdateCustomer} onDeleteCustomer={handleDeleteCustomer} />}
+              <Customers customers={customers} onAddCustomer={handleAddCustomer} onUpdateCustomer={handleUpdateCustomer} onDeleteCustomer={handleDeleteCustomer}
+                canCreate={can(currentUser.role, 'customers.create')} />}
             
             {view === ViewState.REPORTS && ROLE_ACCESS[currentUser.role].includes(ViewState.REPORTS) &&
               <Reports sales={sales} products={products} isDarkMode={isDarkMode} settings={settings}

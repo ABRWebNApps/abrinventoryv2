@@ -57,6 +57,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
                         .totals { text-align: right; font-size: 10px; }
                         .total-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
                         .payment-pill { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 999px; background: #f3f4f6; color: #111827; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+                        .receipt-bank { margin-top: 3px; font-size: 8px; color: #374151; font-weight: 600; }
                         .footer { margin-top: 8px; font-size: 8px; color: #6b7280; }
                     </style>
                 </head>
@@ -181,6 +182,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
         if (sale.balance > 0) addRow('Balance Due:', formatMoney(sale.balance));
         if (sale.change && sale.change > 0) addRow('Change:', formatMoney(sale.change));
         addRow('Payment Method:', sale.paymentMethod);
+        if (sale.receivingBank) addRow('Received in:', sale.receivingBank);
     }
     
     yPos += 5;
@@ -330,6 +332,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ sale, settings, onCl
 
               {sale.status !== 'FAILED' && (
                 <div className="payment-pill">{sale.paymentMethod}</div>
+              )}
+              {sale.status !== 'FAILED' && sale.receivingBank && (
+                <div className="receipt-bank text-xs text-gray-600 mt-1">Received in: {sale.receivingBank}</div>
               )}
 
               <div className="footer text-sm text-gray-500 mt-6">

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { AppSettings, CartItem, Customer, PaymentStatus, Product, Sale, User, ItemUnit } from '../types';
+import { AppSettings, CartItem, Customer, PaymentStatus, Product, ReceivingBank, Sale, User, ItemUnit } from '../types';
+import { api } from '../services/storage';
 import { validateBarcode } from '../services/barcode';
 import { unitLabel } from '../services/units';
 import { formatCurrency as sharedFormatCurrency } from '../services/format';
@@ -35,6 +36,7 @@ interface SaleMeta {
   amountPaid: number;
   balance: number;
   paymentMethod: string;
+  receivingBank?: string;
   status: PaymentStatus;
   dueDate?: string;
   notes?: string;
@@ -91,6 +93,13 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
     transferAmount: 0,
     cardAmount: 0,
   });
+  // Receiving banks for Transfer payments (saved in receiving_banks, 0011).
+  const [banks, setBanks] = useState<ReceivingBank[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState('');
+  const [showBankForm, setShowBankForm] = useState(false);
+  const [bankForm, setBankForm] = useState({ bankName: '', accountName: '', accountNumber: '' });
+  const [bankSaving, setBankSaving] = useState(false);
+  const [bankError, setBankError] = useState('');
   const [transactionStatus, setTransactionStatus] = useState<PaymentStatus>('PAID');
   const [dueDate, setDueDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -106,6 +115,16 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
   const currencySymbol = settings?.currencySymbol || 'NGN ';
   const companyName = settings?.companyName || 'ABR Technologies Limited';
   const canCompleteSale = can(currentUser.role, 'sales.initiate');
+  const canCreateCustomer = can(currentUser.role, 'customers.create');
+
+  // Load the saved receiving banks once; the cashier can add more inline.
+  useEffect(() => {
+    let alive = true;
+    api.getReceivingBanks()
+      .then(rows => { if (alive) setBanks(rows); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const formatCurrency = (amount: number) => sharedFormatCurrency(amount, currencySymbol);
   const getPrice = (item: CartItem) => (item.unitType === 'pack' ? item.pricePerPack || 0 : item.price);
@@ -483,7 +502,35 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
     setTransactionStatus('PAID');
     setDueDate('');
     setNotes('');
+    setSelectedBankId('');
+    setShowBankForm(false);
+    setBankError('');
     setShowPaymentModal(true);
+  };
+
+  const selectedBank = banks.find(b => b.id === selectedBankId) || null;
+  const selectedBankLabel = selectedBank
+    ? `${selectedBank.bankName} — ${selectedBank.accountName} — ••••${selectedBank.accountNumber.slice(-4)}`
+    : undefined;
+
+  const handleSaveBank = async () => {
+    setBankError('');
+    if (!bankForm.bankName.trim() || !bankForm.accountName.trim() || !bankForm.accountNumber.trim()) {
+      setBankError('Bank name, account name and account number are required.');
+      return;
+    }
+    setBankSaving(true);
+    try {
+      const created = await api.createReceivingBank(bankForm);
+      setBanks(prev => (prev.some(b => b.id === created.id) ? prev : [...prev, created]));
+      setSelectedBankId(created.id);
+      setShowBankForm(false);
+      setBankForm({ bankName: '', accountName: '', accountNumber: '' });
+    } catch (e: any) {
+      setBankError(e?.message || 'Failed to save bank.');
+    } finally {
+      setBankSaving(false);
+    }
   };
 
   const calculateTotalEntered = () => {
@@ -495,6 +542,9 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
   };
 
   const validatePayment = () => {
+    // A transfer must name the bank that received the money.
+    if (paymentDetails.method === 'TRANSFER' && !selectedBank) return false;
+    if (paymentDetails.method === 'SPLIT' && paymentDetails.transferAmount > 0 && !selectedBank) return false;
     const entered = calculateTotalEntered();
     if (transactionStatus === 'PAID') return entered >= cartTotal;
     if (transactionStatus === 'PARTIAL') return entered > 0 && entered < cartTotal;
@@ -528,12 +578,19 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
     const digits = settings?.receiptIdDigits || 6;
     const receiptId = `${prefix}-${nextIdNum.toString().padStart(digits, '0')}`;
 
+    const usesTransfer = paymentDetails.method === 'TRANSFER'
+      || (paymentDetails.method === 'SPLIT' && paymentDetails.transferAmount > 0);
+    const receivingBank = usesTransfer && transactionStatus !== 'FAILED' && transactionStatus !== 'CREDIT'
+      ? selectedBankLabel
+      : undefined;
+
     const saleMeta: SaleMeta = {
       customerId: selectedCustomer || undefined,
       total: cartTotal,
       amountPaid: amountPaidActual,
       balance,
       paymentMethod: getPaymentMethodLabel(),
+      receivingBank,
       status: transactionStatus,
       dueDate: transactionStatus === 'PARTIAL' || transactionStatus === 'CREDIT' ? dueDate : undefined,
       notes,
@@ -560,6 +617,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
       amountPaid: amountPaidActual,
       balance,
       paymentMethod: getPaymentMethodLabel(),
+      receivingBank,
       status: transactionStatus,
       dueDate: saleMeta.dueDate,
       notes: saleMeta.notes,
@@ -593,6 +651,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
 
   const handleSaveNewCustomer = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canCreateCustomer) return;
     const newCustomer: Customer = {
       id: Date.now().toString(),
       name: newCustomerData.name,
@@ -746,13 +805,15 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
                   onChange={(event) => setCustomerSearch(event.target.value)}
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAddCustomerModal(true)}
-                className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <UserPlus size={18} />
-              </button>
+              {canCreateCustomer && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddCustomerModal(true)}
+                  className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <UserPlus size={18} />
+                </button>
+              )}
             </div>
 
             <div className="max-h-40 overflow-y-auto rounded-[20px] border border-slate-200 dark:border-slate-700">
@@ -1084,6 +1145,81 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
                       </div>
                     </div>
                   )}
+                  {(paymentDetails.method === 'TRANSFER' || paymentDetails.method === 'SPLIT') && (
+                    <div className="space-y-2">
+                      <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        Receiving bank{paymentDetails.method === 'TRANSFER' ? ' *' : ''}
+                      </label>
+                      <select
+                        value={showBankForm ? '__new__' : selectedBankId}
+                        onChange={(event) => {
+                          if (event.target.value === '__new__') {
+                            setShowBankForm(true);
+                            setBankError('');
+                            return;
+                          }
+                          setShowBankForm(false);
+                          setSelectedBankId(event.target.value);
+                        }}
+                        className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="" className="bg-white text-slate-900 dark:bg-slate-700 dark:text-white">Select receiving bank…</option>
+                        {banks.map((bank) => (
+                          <option key={bank.id} value={bank.id} className="bg-white text-slate-900 dark:bg-slate-700 dark:text-white">
+                            {bank.bankName} — {bank.accountName} — ••••{bank.accountNumber.slice(-4)}
+                          </option>
+                        ))}
+                        <option value="__new__" className="bg-white text-slate-900 dark:bg-slate-700 dark:text-white">＋ Add new bank</option>
+                      </select>
+                      {banks.length === 0 && !showBankForm && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">No banks saved yet. Choose “Add new bank” to enter the account that received the money.</p>
+                      )}
+                      {showBankForm && (
+                        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-600 dark:bg-slate-800">
+                          <input
+                            type="text"
+                            placeholder="Bank name"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-gray-400"
+                            value={bankForm.bankName}
+                            onChange={(event) => setBankForm({ ...bankForm, bankName: event.target.value })}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Account name"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-gray-400"
+                            value={bankForm.accountName}
+                            onChange={(event) => setBankForm({ ...bankForm, accountName: event.target.value })}
+                          />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="Account number"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-gray-400"
+                            value={bankForm.accountNumber}
+                            onChange={(event) => setBankForm({ ...bankForm, accountNumber: event.target.value })}
+                          />
+                          {bankError && <p className="text-xs text-red-600 dark:text-red-400">{bankError}</p>}
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => { setShowBankForm(false); setBankError(''); }}
+                              className="flex-1 rounded-xl border border-slate-200 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleSaveBank}
+                              disabled={bankSaving}
+                              className="flex-1 rounded-xl bg-slate-950 py-2 text-sm font-bold text-white transition hover:bg-slate-800 disabled:bg-slate-300 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+                            >
+                              {bankSaving ? 'Saving…' : 'Save bank'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {(paymentDetails.method === 'CARD' || paymentDetails.method === 'SPLIT') && (
                     <div>
                       <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Card amount</label>
@@ -1166,7 +1302,7 @@ export const PointOfSale: React.FC<PointOfSaleProps> = ({
         </div>
       )}
 
-      {showAddCustomerModal && (
+      {showAddCustomerModal && canCreateCustomer && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-800">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-700">

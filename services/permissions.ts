@@ -50,7 +50,9 @@ export type Capability =
   | 'staff.manage'
   | 'settings.manage'
   | 'messages.send'
-  | 'messages.broadcast';
+  | 'messages.broadcast'
+  | 'suppliers.create'
+  | 'customers.create';
 
 const ALL: Capability[] = [
   'products.add', 'products.edit', 'products.delete', 'products.cost',
@@ -58,25 +60,27 @@ const ALL: Capability[] = [
   'reports.sales', 'reports.daily', 'reports.inventory',
   'staff.manage', 'settings.manage',
   'messages.send', 'messages.broadcast',
+  'suppliers.create', 'customers.create',
 ];
 
 export const ROLE_CAPABILITIES: Record<UserRole, Capability[]> = {
   ADMIN: ALL,
   // Initiate sales, view the sales summary, generate the sales report.
   // NOT: add/edit/delete products, staff.
-  SALES_MANAGER: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'messages.send'],
+  SALES_MANAGER: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'messages.send', 'customers.create'],
   // Add products, inventory summary/report, edit details AND pricing.
-  // NOT: delete products, staff.
-  STOCK_MANAGER: ['products.add', 'products.edit', 'products.cost', 'reports.inventory', 'messages.send'],
+  // Inventory Manager: creates suppliers, NEVER customers. Also NOT: delete
+  // products, staff.
+  STOCK_MANAGER: ['products.add', 'products.edit', 'products.cost', 'reports.inventory', 'messages.send', 'suppliers.create'],
   // Initiate sales, view the sales summary, every report kind (including the
   // inventory overview) — but NO inventory management: no products.add/edit/
   // delete, no cost, and no staff creation. The Inventory page itself is not
   // in SALES_SUPERVISOR's ROLE_ACCESS.
-  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'reports.inventory', 'messages.send'],
+  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'reports.inventory', 'messages.send', 'customers.create'],
   // Initiate sales only (it may OPEN the till, but cannot complete a sale).
-  SALES_REP: ['sales.initiate', 'messages.send'],
+  SALES_REP: ['sales.initiate', 'messages.send', 'customers.create'],
   // Add new inventory only. No pricing/detail edits, no delete, no reports.
-  INVENTORY_REP: ['products.add', 'messages.send'],
+  INVENTORY_REP: ['products.add', 'messages.send', 'customers.create'],
 };
 
 export const roleLabel = (role?: string | null): string =>

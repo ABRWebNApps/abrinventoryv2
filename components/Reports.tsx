@@ -171,13 +171,15 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
   const stamp = new Date().toISOString().split('T')[0];
 
   const downloadSalesCSV = () => {
-    const headers = ['Sale ID', 'Date', 'Customer', 'Staff', 'Status', 'Paid', 'Balance', 'Total'];
+    const headers = ['Sale ID', 'Date', 'Customer', 'Staff', 'Status', 'Payment Method', 'Receiving Bank', 'Paid', 'Balance', 'Total'];
     const rows = filteredSales.map(s => [
       s.id,
       new Date(s.date).toLocaleString().replace(',', ''),
       `"${s.customerName || 'Walk-in'}"`,
       `"${s.staffName || 'Unknown'}"`,
       s.status || 'PAID',
+      `"${s.paymentMethod || ''}"`,
+      `"${s.receivingBank || ''}"`,
       s.amountPaid || s.totalAmount,
       s.balance || 0,
       s.totalAmount
@@ -409,6 +411,7 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
               <th className="px-6 py-3 font-medium">Receipt ID</th>
               <th className="px-6 py-3 font-medium">Date & Time</th>
               <th className="px-6 py-3 font-medium">Customer</th>
+              <th className="px-6 py-3 font-medium">Payment</th>
               <th className="px-6 py-3 font-medium">Status</th>
               <th className="px-6 py-3 font-medium text-right">Amount</th>
               <th className="px-6 py-3 font-medium text-center">Action</th>
@@ -427,6 +430,10 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
                 <td className="px-6 py-4">
                   <div className="font-medium text-brand-text">{sale.customerName || 'Walk-in'}</div>
                   <div className="text-xs text-gray-400">{sale.items.length} items</div>
+                </td>
+                <td className="px-6 py-4">
+                  <div className="text-brand-text/70">{sale.paymentMethod || '—'}</div>
+                  {sale.receivingBank && <div className="text-xs text-gray-400 whitespace-normal max-w-[220px]">{sale.receivingBank}</div>}
                 </td>
                 <td className="px-6 py-4">
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
@@ -456,7 +463,7 @@ export const Reports: React.FC<ReportsProps> = ({ sales, products, isDarkMode, s
             ))}
             {filteredSales.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-6 py-12 text-center text-brand-muted">
+                <td colSpan={7} className="px-6 py-12 text-center text-brand-muted">
                   No data for this range.
                 </td>
               </tr>

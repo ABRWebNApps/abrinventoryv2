@@ -14,11 +14,12 @@ import { User } from '../types';
 
 interface LandingPageProps {
   onLogin: (user: User) => void;
+  notice?: string;
   isDarkMode: boolean;
   toggleTheme: () => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, isDarkMode, toggleTheme }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, notice, isDarkMode, toggleTheme }) => {
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -95,6 +96,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, isDarkMode, t
   return (
     <div className="min-h-screen bg-brand-bg transition-colors duration-500 font-sans selection:bg-brand-gold/30 text-brand-text overflow-x-hidden">
       
+      {notice && (
+        <div
+          role="alert"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] rounded-xl border border-brand-gold/40 bg-brand-surface px-5 py-3 text-sm font-medium text-brand-text shadow-2xl"
+        >
+          {notice}
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-brand-bg/90 backdrop-blur-md border-b border-gray-800 py-4' : 'bg-transparent py-6'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">

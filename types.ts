@@ -57,6 +57,24 @@ export interface Category {
   slug: string;
 }
 
+export interface Supplier {
+  id: string;
+  name: string;
+  contactName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  createdAt?: string;
+}
+
+export interface ReceivingBank {
+  id: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  createdAt?: string;
+}
+
 export interface Customer {
   id: string;
   name: string;
@@ -96,6 +114,8 @@ export interface Sale {
   amountPaid: number;
   balance: number;
   paymentMethod: string;
+  // Chosen receiving bank for Transfer payments (0011 adds sales."receivingBank").
+  receivingBank?: string;
   status: PaymentStatus;
   dueDate?: string;
   notes?: string;

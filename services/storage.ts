@@ -1,19 +1,18 @@
-import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, AppNotification, ItemUnit, Message, MessageType } from '../types';
+import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, AppNotification, ItemUnit, Message, MessageType, Supplier, ReceivingBank } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { can, normalizeRole } from './permissions';
 import { saveAvatar } from './avatars';
+import { readSessionUser, getStoredSessionId, setStoredSessionId } from './session';
 
 // Capability re-check inside the write paths. The UI already hides what a role
 // cannot do; this is the second layer so a tampered client calling api.*
 // directly still gets refused. NOTE: this is client-side (the app signs in
-// against its own `users` table with a localStorage session, see 0000 RLS
+// against its own `users` table with a session-scoped session, see 0000 RLS
 // note) — it stops a modified bundle, not a raw PostgREST call with the
 // publishable key. Real server-side ACLs need Supabase auth.
 const sessionRole = (): string | null => {
   try {
-    const raw = localStorage.getItem('currentUser');
-    if (!raw) return null;
-    const role = JSON.parse(raw)?.role;
+    const role = readSessionUser<any>()?.role;
     return role ? normalizeRole(role) : null;
   } catch {
     return null;
@@ -391,6 +390,9 @@ export const api = {
   },
 
   async upsertCustomer(customer: Customer): Promise<Customer> {
+    // Inventory Manager (STOCK_MANAGER) cannot create customers. Every role
+    // that could add a customer before still can.
+    requireCap('customers.create', 'Your role cannot add customers.');
     if (isSupabaseConfigured()) {
        try { 
          const { error } = await supabase.from('profiles').upsert({ 
@@ -437,13 +439,157 @@ export const api = {
         // customerAddress is a display-only field on Sale with no matching
         // column in public.sales; strip it so the insert never fails.
         const { customerAddress: _customerAddress, ...row } = sale;
-        const { error } = await supabase.from('sales').insert(row);
+        let { error } = await supabase.from('sales').insert(row);
+        // receivingBank ships in 0011. Until that migration is pasted, retry
+        // without the column so a transfer sale still persists.
+        if (error && (error as any).code && ['PGRST204', '42703'].includes((error as any).code)) {
+          const { receivingBank: _receivingBank, ...legacy } = row as any;
+          ({ error } = await supabase.from('sales').insert(legacy));
+        }
         if (error) throw error;
       } catch (err) {
         console.warn("DB write failed for sale", err);
       }
     }
     return sale;
+  },
+
+  // ── Suppliers (0011) ──────────────────────────────────────────────
+  async getSuppliers(): Promise<Supplier[]> {
+    if (!isSupabaseConfigured()) return [];
+    try {
+      const { data, error } = await supabase.from('suppliers').select('*').order('name');
+      if (!error && data) {
+        return (data as any[]).map(row => ({
+          id: row.id,
+          name: row.name,
+          contactName: row.contact_name || '',
+          phone: row.phone || '',
+          email: row.email || '',
+          address: row.address || '',
+          createdAt: row.created_at || undefined,
+        }));
+      }
+    } catch (e) { console.warn('Failed to fetch suppliers'); }
+    return [];
+  },
+
+  async createSupplier(payload: { name: string; contactName?: string; phone?: string; email?: string; address?: string }): Promise<Supplier> {
+    requireCap('suppliers.create', 'Your role cannot add suppliers.');
+    const cleanName = (payload.name || '').trim();
+    if (!cleanName) throw new Error('Supplier name is required.');
+    const supplier: Supplier = {
+      id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      contactName: (payload.contactName || '').trim(),
+      phone: (payload.phone || '').trim(),
+      email: (payload.email || '').trim(),
+      address: (payload.address || '').trim(),
+    };
+    if (!isSupabaseConfigured()) return supplier;
+    const { error } = await supabase.from('suppliers').insert({
+      id: supplier.id,
+      name: supplier.name,
+      contact_name: supplier.contactName,
+      phone: supplier.phone,
+      email: supplier.email,
+      address: supplier.address,
+    });
+    if (error) {
+      if ((error as any).code === '23505') throw new Error('A supplier with that name already exists.');
+      if (isMissingRelation(error)) throw new Error('Suppliers are not set up on this database yet. Run supabase/migrations/0011_security_suppliers_banks.sql in the Supabase SQL editor.');
+      throw new Error(error.message || 'Failed to save supplier.');
+    }
+    return supplier;
+  },
+
+  // ── Receiving banks for Transfer payments (0011) ──────────────────
+  async getReceivingBanks(): Promise<ReceivingBank[]> {
+    if (!isSupabaseConfigured()) return [];
+    try {
+      const { data, error } = await supabase.from('receiving_banks').select('*').order('created_at');
+      if (!error && data) {
+        return (data as any[]).map(row => ({
+          id: row.id,
+          bankName: row.bank_name,
+          accountName: row.account_name,
+          accountNumber: row.account_number,
+          createdAt: row.created_at || undefined,
+        }));
+      }
+    } catch (e) { console.warn('Failed to fetch receiving banks'); }
+    return [];
+  },
+
+  async createReceivingBank(payload: { bankName: string; accountName: string; accountNumber: string }): Promise<ReceivingBank> {
+    const bankName = (payload.bankName || '').trim();
+    const accountName = (payload.accountName || '').trim();
+    const accountNumber = (payload.accountNumber || '').trim();
+    if (!bankName || !accountName || !accountNumber) {
+      throw new Error('Bank name, account name and account number are required.');
+    }
+    const bank: ReceivingBank = {
+      id: `bank-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      bankName, accountName, accountNumber,
+    };
+    if (!isSupabaseConfigured()) return bank;
+    // Exact duplicate check (same bank + account number, case-insensitive bank),
+    // backed by idx_receiving_banks_unique in 0011.
+    const { data: dup } = await supabase.from('receiving_banks').select('id')
+      .ilike('bank_name', bankName).eq('account_number', accountNumber).limit(1);
+    if (dup && dup.length) throw new Error('This bank account is already saved.');
+    const { error } = await supabase.from('receiving_banks').insert({
+      id: bank.id,
+      bank_name: bankName,
+      account_name: accountName,
+      account_number: accountNumber,
+    });
+    if (error) {
+      if ((error as any).code === '23505') throw new Error('This bank account is already saved.');
+      if (isMissingRelation(error)) throw new Error('Receiving banks are not set up on this database yet. Run supabase/migrations/0011_security_suppliers_banks.sql in the Supabase SQL editor.');
+      throw new Error(error.message || 'Failed to save bank.');
+    }
+    return bank;
+  },
+
+  // ── Server-side sessions (0011: app_sessions) ─────────────────────
+  // Returns the session id when the database accepted the row; '' when the
+  // migration has not been pasted (client still enforces the idle timeout).
+  async startSession(userId: string): Promise<string> {
+    if (!isSupabaseConfigured()) return '';
+    const id = `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      const { error } = await supabase.rpc('start_session', { p_id: id, p_user_id: userId });
+      if (error) throw error;
+      setStoredSessionId(id);
+      return id;
+    } catch (e) {
+      console.warn('Server session not started (0011 not applied yet?)', e);
+      return '';
+    }
+  },
+
+  // Returns true = still valid, false = expired/removed on the server,
+  // null = could not check (offline / migration missing) — keep the session.
+  async pingSession(): Promise<boolean | null> {
+    const id = getStoredSessionId();
+    if (!id || !isSupabaseConfigured()) return null;
+    try {
+      const { data, error } = await supabase.rpc('ping_session', { p_id: id });
+      if (error) return null;
+      return data === true;
+    } catch {
+      return null;
+    }
+  },
+
+  async endSession(): Promise<void> {
+    const id = getStoredSessionId();
+    if (!id || !isSupabaseConfigured()) return;
+    try {
+      await supabase.rpc('end_session', { p_id: id });
+    } catch { /* best effort */ }
+    setStoredSessionId('');
   },
 
   // Users

@@ -8,9 +8,11 @@ interface CustomersProps {
   onAddCustomer: (c: Customer) => void;
   onUpdateCustomer: (c: Customer) => void;
   onDeleteCustomer: (id: string) => void;
+  // False for the Inventory Manager: no "Add Customer" button and no create path.
+  canCreate?: boolean;
 }
 
-export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer }) => {
+export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer, canCreate = true }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -48,6 +50,10 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingId && !canCreate) {
+      closeModal();
+      return;
+    }
     if (editingId) {
       const existing = customers.find(c => c.id === editingId);
       onUpdateCustomer({
@@ -76,9 +82,11 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
             onChange={e => setSearchTerm(e.target.value)}
           />
         </div>
-        <button onClick={openAdd} className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-gray-900 dark:bg-brand-gold text-white dark:text-brand-navy px-5 py-3 rounded-xl hover:bg-brand-gold-dark dark:hover:bg-brand-gold-dark transition-colors shadow-lg shadow-gray-900/10 shadow-brand-gold/15">
-          <Plus size={18} /> <span>Add Customer</span>
-        </button>
+        {canCreate && (
+          <button onClick={openAdd} className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-gray-900 dark:bg-brand-gold text-white dark:text-brand-navy px-5 py-3 rounded-xl hover:bg-brand-gold-dark dark:hover:bg-brand-gold-dark transition-colors shadow-lg shadow-gray-900/10 shadow-brand-gold/15">
+            <Plus size={18} /> <span>Add Customer</span>
+          </button>
+        )}
       </div>
 
       {/* Responsive Grid */}
