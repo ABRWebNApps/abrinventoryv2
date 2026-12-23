@@ -5,6 +5,7 @@ export interface Product {
   sku: string;
   barcode?: string; // Product barcode: EAN-8 / UPC-A / EAN-13 digits. '' = not registered.
   category: string;
+  brand?: string; // items.brand — brand within the category (Phones -> Infinix)
   price: number;
   stock: number;
   lowStockThreshold?: number;
@@ -57,13 +58,22 @@ export interface Category {
   slug: string;
 }
 
+export interface Brand {
+  id: string;
+  name: string;
+  category: string;
+}
+
 export interface Supplier {
   id: string;
   name: string;
   contactName?: string;
   phone?: string;
+  phone2?: string;
   email?: string;
+  taxId?: string;
   address?: string;
+  state?: string;
   createdAt?: string;
 }
 

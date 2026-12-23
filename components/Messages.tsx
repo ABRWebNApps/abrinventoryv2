@@ -152,6 +152,22 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
   const totalUnread = threads.reduce((n, t) => n + t.unread, 0);
   useEffect(() => { onUnreadChange(totalUnread); }, [totalUnread]);
 
+  // A thread is named after the OTHER party. In my own sent thread the root's
+  // sender is ME, so showing root.sender_name labels the chat with my own name.
+  const counterpart = (root: Message) => {
+    if (root.type === 'broadcast') {
+      return { id: root.sender_id, name: root.sender_name, role: root.sender_role };
+    }
+    const isMine = root.sender_id === currentUser.id;
+    const otherId = isMine ? root.recipient_id : root.sender_id;
+    const known = users.find(u => u.id === otherId);
+    return {
+      id: otherId || root.sender_id,
+      name: known?.name || (isMine ? 'Recipient' : root.sender_name) || 'Direct message',
+      role: known?.role || (isMine ? undefined : root.sender_role),
+    };
+  };
+
   const active = threads.find(t => t.root.id === activeRootId) || null;
 
   // Admin id for a standalone (not-requested) report — the DB re-checks that
@@ -370,7 +386,7 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
               >
                 <div className="flex items-start gap-3">
                   <div className="relative shrink-0">
-                    <Avatar user={users.find(u => u.id === t.root.sender_id) || { id: t.root.sender_id, name: t.root.sender_name }} size={34} />
+                    <Avatar user={{ id: counterpart(t.root).id, name: counterpart(t.root).name }} size={34} />
                     <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center bg-brand-surface ${t.root.type === 'broadcast' ? 'text-brand-gold' : 'text-brand-muted'}`}>
                       {t.root.type === 'broadcast' ? <Megaphone size={11} />
                         : t.root.report_type ? <FileSpreadsheet size={11} />
@@ -380,14 +396,14 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className={`text-sm truncate ${t.unread ? 'font-bold text-brand-text' : 'font-medium text-brand-text/90'}`}>
-                        {t.root.title || (t.root.type === 'broadcast' ? 'Announcement' : t.root.sender_name || 'Direct message')}
+                        {t.root.title || (t.root.type === 'broadcast' ? 'Announcement' : counterpart(t.root).name || 'Direct message')}
                       </p>
                       <span className="text-[10px] text-brand-muted shrink-0">{timeAgo(t.newest)}</span>
                     </div>
                     <p className="text-xs text-brand-muted truncate mt-0.5">{t.root.body}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-[10px] uppercase tracking-wide text-brand-muted/80">
-                        {t.root.type === 'broadcast' ? audienceLabel(t.root) : roleLabel(t.root.sender_role)}
+                        {t.root.type === 'broadcast' ? audienceLabel(t.root) : roleLabel(counterpart(t.root).role || t.root.sender_role)}
                       </span>
                       {t.root.report_requested && (
                         <span className="text-[10px] text-brand-gold/90 flex items-center gap-0.5">
@@ -421,10 +437,10 @@ export const Messages: React.FC<Props> = ({ currentUser, users, onUnreadChange }
                 <button onClick={() => setActiveRootId(null)} className="lg:hidden p-1 -ml-1 text-brand-muted hover:text-brand-text">
                   <ArrowLeft size={18} />
                 </button>
-                <Avatar user={users.find(u => u.id === active.root.sender_id) || { id: active.root.sender_id, name: active.root.sender_name }} size={34} />
+                <Avatar user={{ id: counterpart(active.root).id, name: counterpart(active.root).name }} size={34} />
                 <div className="min-w-0 flex-1">
                   <h3 className="font-bold text-brand-text truncate">
-                    {active.root.title || (active.root.type === 'broadcast' ? 'Announcement' : active.root.sender_name)}
+                    {active.root.title || (active.root.type === 'broadcast' ? 'Announcement' : counterpart(active.root).name)}
                   </h3>
                   <p className="text-xs text-brand-muted">
                     {active.root.type === 'broadcast' ? `Broadcast · ${audienceLabel(active.root)}` : 'Direct message'}

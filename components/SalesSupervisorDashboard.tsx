@@ -208,9 +208,10 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 dark:bg-gray-700/50 text-brand-muted border-b border-gray-800">
               <tr>
+                <th className="px-5 py-3 font-medium">Date</th>
+                <th className="px-5 py-3 font-medium">Transaction ID</th>
                 <th className="px-5 py-3 font-medium">Item</th>
                 <th className="px-5 py-3 font-medium">Amount</th>
-                <th className="px-5 py-3 font-medium">Date</th>
                 <th className="px-5 py-3 font-medium">Initiated By</th>
                 <th className="px-5 py-3 font-medium">Status</th>
               </tr>
@@ -218,11 +219,12 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
               {filtered.slice().reverse().map(s => (
                 <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td className="px-5 py-3 text-brand-muted whitespace-nowrap">{new Date(s.date).toLocaleString()}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-brand-muted whitespace-nowrap">{s.id}</td>
                   <td className="px-5 py-3 text-brand-text">
                     {s.items.map(i => `${i.productName} ×${i.quantity}`).join(', ') || '—'}
                   </td>
                   <td className="px-5 py-3 font-semibold text-brand-text whitespace-nowrap">{money(s.totalAmount)}</td>
-                  <td className="px-5 py-3 text-brand-muted whitespace-nowrap">{new Date(s.date).toLocaleString()}</td>
                   <td className="px-5 py-3 text-brand-text whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <Avatar user={users.find(u => u.id === s.staffId || u.name === s.staffName) || { id: s.staffId, name: s.staffName }} size={24} />
@@ -239,7 +241,7 @@ export const SalesSupervisorDashboard: React.FC<Props> = ({
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={5} className="px-5 py-12 text-center text-brand-muted">No sales in range.</td></tr>
+                <tr><td colSpan={6} className="px-5 py-12 text-center text-brand-muted">No sales in range.</td></tr>
               )}
             </tbody>
           </table>

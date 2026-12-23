@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Product, Category, ItemUnit, Supplier } from '../types';
+import { Product, Category, Brand, ItemUnit, Supplier } from '../types';
 import { GoogleGenAI, Type } from "@google/genai";
 import { Plus, Search, Edit2, Trash2, X, Upload, AlertTriangle, ScanLine, Loader2, Check, Sparkles, Barcode, Camera, Image as ImageIcon, Bell, QrCode, Download, Printer, Tag, Package as BoxIcon, DollarSign, Lock, Layers, ClipboardPaste } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
@@ -16,6 +16,8 @@ interface InventoryProps {
   onUpdateProduct: (p: Product) => void;
   onDeleteProduct: (id: string) => void;
   onCreateCategory: (name: string) => Promise<Category | null>;
+  brands?: Brand[];
+  onCreateBrand: (name: string, category: string) => Promise<Brand | null>;
   // Unit tracking. `units` is every unit in the system, so duplicates across
   // products can be refused here before the save is attempted.
   units: ItemUnit[];
@@ -29,7 +31,7 @@ interface InventoryProps {
   canDelete?: boolean;
   // Suppliers: Inventory Manager can create suppliers (not customers).
   suppliers?: Supplier[];
-  onAddSupplier?: (payload: { name: string; contactName?: string; phone?: string; email?: string }) => Promise<Supplier>;
+  onAddSupplier?: (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }) => Promise<Supplier>;
   canAddSupplier?: boolean;
 }
 
@@ -42,11 +44,11 @@ interface ScannedItem {
   description?: string;
 }
 
-export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, units, onSaveUnits, canSeeCost = true, canAdd = true, canEdit = true, canDelete = true, suppliers = [], onAddSupplier, canAddSupplier = false }) => {
+export const Inventory: React.FC<InventoryProps> = ({ products, categories, brands = [], onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, onCreateBrand, units, onSaveUnits, canSeeCost = true, canAdd = true, canEdit = true, canDelete = true, suppliers = [], onAddSupplier, canAddSupplier = false }) => {
   const [searchTerm, setSearchTerm] = useState('');
   // Suppliers modal (add supplier) — Inventory Manager / Director only.
   const [showSuppliers, setShowSuppliers] = useState(false);
-  const [supplierForm, setSupplierForm] = useState({ name: '', contactName: '', phone: '', email: '' });
+  const [supplierForm, setSupplierForm] = useState({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '' });
   const [supplierSaving, setSupplierSaving] = useState(false);
   const [supplierError, setSupplierError] = useState('');
 
@@ -54,10 +56,12 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
     if (!onAddSupplier) return;
     setSupplierError('');
     if (!supplierForm.name.trim()) { setSupplierError('Supplier name is required.'); return; }
+    if (!supplierForm.phone.trim()) { setSupplierError('Phone 1 is required.'); return; }
+    if (!supplierForm.address.trim()) { setSupplierError('Address is required.'); return; }
     setSupplierSaving(true);
     try {
       await onAddSupplier(supplierForm);
-      setSupplierForm({ name: '', contactName: '', phone: '', email: '' });
+      setSupplierForm({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '' });
     } catch (e: any) {
       setSupplierError(e?.message || 'Failed to save supplier.');
     } finally {
@@ -70,10 +74,22 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
 
   const handleCreateCategory = async () => {
     const created = await onCreateCategory(newCategory);
-    if (created) setFormData(prev => ({ ...prev, category: created.name }));
+    if (created) setFormData(prev => ({ ...prev, category: created.name, brand: '' }));
     setNewCategory('');
     setShowNewCategory(false);
   };
+
+  // Inline "create a new brand" flow — a brand lives under the chosen category.
+  const [showNewBrand, setShowNewBrand] = useState(false);
+  const [newBrand, setNewBrand] = useState('');
+  const handleCreateBrand = async () => {
+    if (!formData.category) { setShowNewBrand(false); return; }
+    const created = await onCreateBrand(newBrand, formData.category);
+    if (created) setFormData(prev => ({ ...prev, brand: created.name }));
+    setNewBrand('');
+    setShowNewBrand(false);
+  };
+  const brandsForCategory = brands.filter(b => !formData.category || b.category === formData.category);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -1005,7 +1021,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                           value={formData.category || ''}
                           onChange={e => {
                             if (e.target.value === '__new__') setShowNewCategory(true);
-                            else setFormData({ ...formData, category: e.target.value });
+                            else setFormData({ ...formData, category: e.target.value, brand: '' });
                           }}
                           className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none"
                         >
@@ -1016,6 +1032,43 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                             <option value={formData.category}>{formData.category} (current)</option>
                           )}
                           <option value="__new__">＋ New category…</option>
+                        </select>
+                      )}
+                    </div>
+                    {/* Brand sits beside the category and is scoped to it. */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="block text-sm font-medium text-brand-text/80 mb-1">Brand</label>
+                      {!formData.category ? (
+                        <input disabled placeholder="Pick a category first" className="w-full px-3 py-3 border border-gray-700 bg-brand-bg/40 text-brand-muted rounded-xl outline-none cursor-not-allowed" />
+                      ) : showNewBrand ? (
+                        <div className="flex gap-2">
+                          <input
+                            autoFocus
+                            type="text"
+                            placeholder={`New brand in ${formData.category}`}
+                            className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none"
+                            value={newBrand}
+                            onChange={e => setNewBrand(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateBrand(); } }}
+                          />
+                          <button type="button" onClick={handleCreateBrand} className="px-4 rounded-xl bg-brand-gold text-brand-navy font-bold whitespace-nowrap">Add</button>
+                          <button type="button" onClick={() => { setShowNewBrand(false); setNewBrand(''); }} className="px-3 rounded-xl border border-gray-700 text-brand-text/70">×</button>
+                        </div>
+                      ) : (
+                        <select
+                          value={formData.brand || ''}
+                          onChange={e => {
+                            if (e.target.value === '__new__') setShowNewBrand(true);
+                            else setFormData({ ...formData, brand: e.target.value });
+                          }}
+                          className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none"
+                        >
+                          <option value="">No brand</option>
+                          {brandsForCategory.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
+                          {formData.brand && !brandsForCategory.some(b => b.name === formData.brand) && (
+                            <option value={formData.brand}>{formData.brand} (current)</option>
+                          )}
+                          <option value="__new__">＋ New brand…</option>
                         </select>
                       )}
                     </div>
@@ -1200,10 +1253,21 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                     </div>
                     <div className="col-span-2">
                       <label className="block text-sm font-medium text-brand-text/80 mb-1">Supplier</label>
-                      <input type="text" list="supplier-options" className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={formData.supplier} onChange={e => setFormData({...formData, supplier: e.target.value})} />
-                      <datalist id="supplier-options">
-                        {suppliers.map(s => <option key={s.id} value={s.name} />)}
-                      </datalist>
+                      <select
+                        value={formData.supplier || ''}
+                        onChange={e => setFormData({ ...formData, supplier: e.target.value })}
+                        className="w-full px-3 py-3 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none"
+                      >
+                        <option value="">No supplier</option>
+                        {suppliers.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                        {/* Keep a legacy free-text supplier selectable so editing never blanks it. */}
+                        {formData.supplier && !suppliers.some(s => s.name === formData.supplier) && (
+                          <option value={formData.supplier}>{formData.supplier} (current)</option>
+                        )}
+                      </select>
+                      {suppliers.length === 0 && (
+                        <p className="mt-1 text-xs text-brand-muted">No suppliers saved yet — add one from the Suppliers button.</p>
+                      )}
                     </div>
                      <div className="col-span-2 sm:col-span-1">
                       <label className="block text-sm font-medium text-brand-text/80 mb-1">Stock Date &amp; Time</label>
@@ -1623,7 +1687,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
                 <div key={s.id} className="rounded-xl border border-gray-700 bg-brand-bg/40 px-4 py-3">
                   <p className="font-medium text-brand-text">{s.name}</p>
                   <p className="text-xs text-brand-muted">
-                    {[s.contactName, s.phone, s.email].filter(Boolean).join(' · ') || 'No contact details'}
+                    {[s.contactName, s.phone, s.phone2, s.email, s.taxId, s.address, s.state].filter(Boolean).join(' · ') || 'No contact details'}
                   </p>
                 </div>
               ))}
@@ -1632,22 +1696,38 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, onAd
             <div className="space-y-3 border-t border-gray-700 pt-4">
               <p className="text-sm font-semibold text-brand-text">Add supplier</p>
               <div>
-                <label className="block text-xs font-medium text-brand-text/80 mb-1">Supplier name</label>
+                <label className="block text-xs font-medium text-brand-text/80 mb-1">Name <span className="text-red-400">*</span></label>
                 <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.name} onChange={e => setSupplierForm({ ...supplierForm, name: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-brand-text/80 mb-1">Contact person (optional)</label>
+                <label className="block text-xs font-medium text-brand-text/80 mb-1">Contact person</label>
                 <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.contactName} onChange={e => setSupplierForm({ ...supplierForm, contactName: e.target.value })} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Phone (optional)</label>
+                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Phone 1 <span className="text-red-400">*</span></label>
                   <input type="tel" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.phone} onChange={e => setSupplierForm({ ...supplierForm, phone: e.target.value })} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Email (optional)</label>
+                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Phone 2</label>
+                  <input type="tel" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.phone2} onChange={e => setSupplierForm({ ...supplierForm, phone2: e.target.value })} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Email</label>
                   <input type="email" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.email} onChange={e => setSupplierForm({ ...supplierForm, email: e.target.value })} />
                 </div>
+                <div>
+                  <label className="block text-xs font-medium text-brand-text/80 mb-1">Tax ID</label>
+                  <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.taxId} onChange={e => setSupplierForm({ ...supplierForm, taxId: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-brand-text/80 mb-1">Address <span className="text-red-400">*</span></label>
+                <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.address} onChange={e => setSupplierForm({ ...supplierForm, address: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-brand-text/80 mb-1">State</label>
+                <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.state} onChange={e => setSupplierForm({ ...supplierForm, state: e.target.value })} />
               </div>
               {supplierError && <p className="text-xs text-red-500">{supplierError}</p>}
               <div className="flex gap-3 pt-1">

@@ -144,8 +144,8 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
                 <input required type="text" className="w-full px-4 py-3 border border-gray-700 bg-white dark:bg-gray-700 text-brand-navy dark:text-brand-text rounded-xl focus:ring-2 focus:ring-brand-gold/20 outline-none transition-all" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-brand-text/80 mb-1">Email</label>
-                <input required type="email" className="w-full px-4 py-3 border border-gray-700 bg-white dark:bg-gray-700 text-brand-navy dark:text-brand-text rounded-xl focus:ring-2 focus:ring-brand-gold/20 outline-none transition-all" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                <label className="block text-sm font-medium text-brand-text/80 mb-1">Email <span className="text-brand-muted font-normal">(optional)</span></label>
+                <input type="email" className="w-full px-4 py-3 border border-gray-700 bg-white dark:bg-gray-700 text-brand-navy dark:text-brand-text rounded-xl focus:ring-2 focus:ring-brand-gold/20 outline-none transition-all" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-brand-text/80 mb-1">Phone</label>

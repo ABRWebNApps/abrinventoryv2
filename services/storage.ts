@@ -1,4 +1,4 @@
-import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, AppNotification, ItemUnit, Message, MessageType, Supplier, ReceivingBank } from '../types';
+import { Product, Customer, Sale, AppSettings, User, ActivityLog, Category, Brand, AppNotification, ItemUnit, Message, MessageType, Supplier, ReceivingBank } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { can, normalizeRole } from './permissions';
 import { saveAvatar } from './avatars';
@@ -46,6 +46,14 @@ const normalizeSettingsBranding = (settings: AppSettings): AppSettings => {
 export const slugify = (s: string): string =>
   s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
+// Merged categories: "Smartphones" and "Phones" are ONE category. Applied on
+// read so a row saved before the merge still shows and files under Phones.
+const MERGED_CATEGORIES: Record<string, string> = { smartphones: 'Phones', smartphone: 'Phones' };
+export const normalizeCategory = (c?: string | null): string => {
+  const raw = (c || '').trim();
+  return MERGED_CATEGORIES[raw.toLowerCase()] || raw;
+};
+
 // Map Product to DB columns (items table)
 const productToDb = (p: Product) => ({
   id: p.id,
@@ -54,6 +62,7 @@ const productToDb = (p: Product) => ({
   barcode: p.barcode && p.barcode.trim() ? p.barcode.trim() : null,
   description: p.description || '',
   category: p.category || '',
+  ...(p.brand ? { brand: p.brand } : {}),
   quantity: p.stock,
   price: p.price || 0,
   cost: p.vendorPrice || 0,
@@ -89,7 +98,8 @@ export const dbToProduct = (item: any): Product => ({
   name: item.name,
   sku: item.sku || '',
   barcode: item.barcode || '',
-  category: item.category || '',
+  category: normalizeCategory(item.category),
+  brand: item.brand || '',
   price: item.price || 0,
   stock: item.quantity || 0,
   lowStockThreshold: item.reorder_point || 10,
@@ -250,19 +260,34 @@ export const api = {
 
   async upsertProduct(product: Product): Promise<Product> {
     const dbProduct = { ...product };
-    const payload = await withUniqueSlug(productToDb(dbProduct));
+    const payload: any = await withUniqueSlug(productToDb(dbProduct));
 
     if (isSupabaseConfigured()) {
-      try {
+      const write = async (row: any) => {
         const { data: existing } = await supabase.from('items').select('id').eq('id', dbProduct.id).maybeSingle();
         if (existing) {
           requireCap('products.edit', 'Your role cannot edit product details or pricing.');
-          const { error } = await supabase.from('items').update(payload).eq('id', dbProduct.id);
+          const { error } = await supabase.from('items').update(row).eq('id', dbProduct.id);
           if (error) throw error;
         } else {
           requireCap('products.add', 'Your role cannot add products.');
-          const { error } = await supabase.from('items').insert(payload);
+          const { error } = await supabase.from('items').insert(row);
           if (error) throw error;
+        }
+      };
+      try {
+        try {
+          await write(payload);
+        } catch (e: any) {
+          // 0013 not pasted yet -> the `brand` column does not exist. Retry
+          // without it so a branded product never blocks the whole save.
+          const code = e?.code;
+          if ((code === 'PGRST204' || code === '42703') && 'brand' in payload) {
+            const { brand: _b, ...legacy } = payload;
+            await write(legacy);
+          } else {
+            throw e;
+          }
         }
       } catch (e) {
          console.warn("DB write failed for product", e);
@@ -465,8 +490,11 @@ export const api = {
           name: row.name,
           contactName: row.contact_name || '',
           phone: row.phone || '',
+          phone2: row.phone2 || '',
           email: row.email || '',
+          taxId: row.tax_id || '',
           address: row.address || '',
+          state: row.state || '',
           createdAt: row.created_at || undefined,
         }));
       }
@@ -474,27 +502,43 @@ export const api = {
     return [];
   },
 
-  async createSupplier(payload: { name: string; contactName?: string; phone?: string; email?: string; address?: string }): Promise<Supplier> {
+  async createSupplier(payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }): Promise<Supplier> {
     requireCap('suppliers.create', 'Your role cannot add suppliers.');
     const cleanName = (payload.name || '').trim();
     if (!cleanName) throw new Error('Supplier name is required.');
+    const phone = (payload.phone || '').trim();
+    const address = (payload.address || '').trim();
+    if (!phone) throw new Error('Phone 1 is required.');
+    if (!address) throw new Error('Address is required.');
     const supplier: Supplier = {
       id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: cleanName,
       contactName: (payload.contactName || '').trim(),
-      phone: (payload.phone || '').trim(),
+      phone,
+      phone2: (payload.phone2 || '').trim(),
       email: (payload.email || '').trim(),
-      address: (payload.address || '').trim(),
+      taxId: (payload.taxId || '').trim(),
+      address,
+      state: (payload.state || '').trim(),
     };
     if (!isSupabaseConfigured()) return supplier;
-    const { error } = await supabase.from('suppliers').insert({
+    const row: Record<string, any> = {
       id: supplier.id,
       name: supplier.name,
       contact_name: supplier.contactName,
       phone: supplier.phone,
+      phone2: supplier.phone2,
       email: supplier.email,
+      tax_id: supplier.taxId,
       address: supplier.address,
-    });
+      state: supplier.state,
+    };
+    let { error } = await supabase.from('suppliers').insert(row);
+    // 0012 not pasted yet -> retry without the new columns so saving still works.
+    if (error && ((error as any).code === 'PGRST204' || (error as any).code === '42703')) {
+      const { phone2: _p2, tax_id: _tax, state: _st, ...legacy } = row;
+      ({ error } = await supabase.from('suppliers').insert(legacy));
+    }
     if (error) {
       if ((error as any).code === '23505') throw new Error('A supplier with that name already exists.');
       if (isMissingRelation(error)) throw new Error('Suppliers are not set up on this database yet. Run supabase/migrations/0011_security_suppliers_banks.sql in the Supabase SQL editor.');
@@ -713,10 +757,46 @@ export const api = {
     if (isSupabaseConfigured()) {
       try {
         const { data, error } = await supabase.from('categories').select('*').order('name');
-        if (!error && data) return data as Category[];
+        if (!error && data) {
+          // Merged categories collapse to one row (Phones wins over Smartphones).
+          const seen = new Map<string, Category>();
+          (data as Category[]).forEach(c => {
+            const name = normalizeCategory(c.name);
+            if (!seen.has(name)) seen.set(name, { ...c, name });
+          });
+          return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
+        }
       } catch(e) { console.warn("Failed to fetch categories"); }
     }
     return [];
+  },
+
+  // ── Brands (0013) — a brand belongs to a category ─────────────────
+  async getBrands(category?: string): Promise<Brand[]> {
+    if (!isSupabaseConfigured()) return [];
+    try {
+      let query = supabase.from('brands').select('*').order('name');
+      if (category) query = query.eq('category', category);
+      const { data, error } = await query;
+      if (!error && data) return data as Brand[];
+    } catch(e) { console.warn("Failed to fetch brands"); }
+    return [];
+  },
+
+  async upsertBrand(name: string, category: string): Promise<Brand | null> {
+    const clean = name.trim();
+    const cat = normalizeCategory(category);
+    if (!clean || !cat) return null;
+    if (isSupabaseConfigured()) {
+      try {
+        const { data: found } = await supabase.from('brands').select('*').eq('name', clean).eq('category', cat).maybeSingle();
+        if (found) return found as Brand;
+        const { data, error } = await supabase.from('brands').insert({ name: clean, category: cat }).select().single();
+        if (error) throw error;
+        return data as Brand;
+      } catch(e) { console.warn("DB write failed for brand", e); }
+    }
+    return { id: `brand-${slugify(cat)}-${slugify(clean)}`, name: clean, category: cat };
   },
 
   async upsertCategory(name: string): Promise<Category | null> {

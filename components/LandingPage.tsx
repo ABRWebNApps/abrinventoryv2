@@ -4,7 +4,7 @@ import {
   BarChart3, Users, Lock, X, Mail, LockKeyhole, 
   Loader2, Moon, Sun, ChevronRight, LayoutDashboard, 
   ShoppingCart, Bell, Search, TrendingUp, DollarSign, 
-  MoreHorizontal 
+  MoreHorizontal, Eye, EyeOff
 } from 'lucide-react';
 import { 
   AreaChart, Area, ResponsiveContainer, BarChart, Bar, CartesianGrid, Tooltip as RechartsTooltip, Cell 
@@ -26,6 +26,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, notice, isDar
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
   // Live Chart Data State
@@ -330,13 +331,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, notice, isDar
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                     <input 
-                      type="password" 
+                      type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••" 
-                      className="w-full pl-11 pr-4 py-3 bg-brand-surface border border-gray-700 rounded-xl focus:ring-2 focus:ring-brand-gold/20 focus:border-brand-gold outline-none transition-all text-brand-text placeholder-brand-muted"
+                      className="w-full pl-11 pr-12 py-3 bg-brand-surface border border-gray-700 rounded-xl focus:ring-2 focus:ring-brand-gold/20 focus:border-brand-gold outline-none transition-all text-brand-text placeholder-brand-muted"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(v => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-brand-gold transition-colors"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
                 </div>
 

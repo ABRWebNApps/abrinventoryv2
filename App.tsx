@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { ViewState, Product, Customer, Sale, CartItem, AppSettings, PaymentStatus, User, UserRole, ActivityLog, Category, AppNotification, ItemUnit, Supplier } from './types';
+import { ViewState, Product, Customer, Sale, CartItem, AppSettings, PaymentStatus, User, UserRole, ActivityLog, Category, Brand, AppNotification, ItemUnit, Supplier } from './types';
 import { api, DEFAULTS, logActivity } from './services/storage';
 import { IDLE_TIMEOUT_MS, readSessionUser, writeSessionUser, clearSessionUser, purgeLegacyAuth, emitAuthEvent, subscribeAuthEvents } from './services/session';
 import { supabase, isSupabaseConfigured } from './services/supabase';
@@ -65,6 +65,7 @@ const App = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   // Unread count for the Messages nav badge. Owned here so the sidebar (and the
   // admin, for unread replies) always shows it; the Messages page reports back.
@@ -82,6 +83,7 @@ const App = () => {
 
   // Categories load once on mount, and again after a factory reset.
   useEffect(() => { api.getCategories().then(setCategories).catch(() => {}); }, []);
+  useEffect(() => { api.getBrands().then(setBrands).catch(() => {}); }, []);
   
   // App State
   const [isLoading, setIsLoading] = useState(true);
@@ -486,7 +488,7 @@ const App = () => {
   };
 
   // Inventory Manager (and Director) create suppliers here.
-  const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; email?: string; address?: string }) => {
+  const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }) => {
     const created = await api.createSupplier(payload);
     setSuppliers(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
     if (currentUser) logActivity(currentUser, 'ADD_SUPPLIER', `Added supplier ${created.name}`);
@@ -559,6 +561,19 @@ const App = () => {
           : [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
       );
       if (currentUser) logActivity(currentUser, 'ADD_CATEGORY', `Created category ${created.name}`);
+    }
+    return created;
+  };
+
+  const handleCreateBrand = async (name: string, category: string): Promise<Brand | null> => {
+    const created = await api.upsertBrand(name, category);
+    if (created) {
+      setBrands(prev =>
+        prev.some(b => b.id === created.id)
+          ? prev
+          : [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+      );
+      if (currentUser) logActivity(currentUser, 'ADD_BRAND', `Created brand ${created.name} under ${created.category}`);
     }
     return created;
   };
@@ -1114,7 +1129,7 @@ const App = () => {
             {view === ViewState.DASHBOARD && currentUser.role === 'ADMIN' && <Dashboard products={products} sales={sales} isDarkMode={isDarkMode} />}
             
             {view === ViewState.INVENTORY && (currentUser.role === 'ADMIN' || currentUser.role === 'INVENTORY_REP' || currentUser.role === 'STOCK_MANAGER') && 
-              <Inventory products={products} categories={categories} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onCreateCategory={handleCreateCategory} units={units} onSaveUnits={handleSaveUnits}
+              <Inventory products={products} categories={categories} brands={brands} onCreateBrand={handleCreateBrand} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onCreateCategory={handleCreateCategory} units={units} onSaveUnits={handleSaveUnits}
                 canAdd={can(currentUser.role, 'products.add')}
                 canEdit={can(currentUser.role, 'products.edit')}
                 canDelete={can(currentUser.role, 'products.delete')}
