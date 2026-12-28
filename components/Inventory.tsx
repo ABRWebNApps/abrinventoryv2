@@ -833,15 +833,6 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
         </div>
         
         <div className="grid grid-cols-2 sm:flex sm:w-auto gap-3">
-          {canAddSupplier && (
-            <button
-              onClick={() => { setShowSuppliers(true); setSupplierError(''); }}
-              className="flex items-center justify-center space-x-2 bg-brand-surface border border-gray-700 text-brand-text px-4 py-3 rounded-xl hover:bg-white/5 transition-colors shadow-sm"
-            >
-              <Tag size={18} />
-              <span className="font-medium whitespace-nowrap">Suppliers</span>
-            </button>
-          )}
           <button 
             onClick={() => setIsScanModalOpen(true)}
             className="flex items-center justify-center space-x-2 bg-gradient-to-r from-brand-gold/5 to-brand-gold-dark/5 from-brand-gold-dark/20 to-brand-gold-dark/20 text-brand-gold-dark text-brand-gold border border-white/15 dark:border-white/15 px-4 py-3 rounded-xl hover:shadow-md transition-all shadow-sm"

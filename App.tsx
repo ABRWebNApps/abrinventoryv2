@@ -6,6 +6,7 @@ import { supabase, isSupabaseConfigured } from './services/supabase';
 import { dbToProduct, dbToUnit } from './services/storage';
 import { Dashboard } from './components/Dashboard';
 import { Suppliers } from './components/Suppliers';
+import { WebsiteAdmin } from './components/WebsiteAdmin';
 import { Inventory } from './components/Inventory';
 import { PointOfSale } from './components/PointOfSale';
 import { Customers } from './components/Customers';
@@ -19,7 +20,7 @@ import { CustomerDisplayScreen } from './components/CustomerDisplayScreen';
 import { Messages } from './components/Messages';
 import { Profile } from './components/Profile';
 import { Avatar } from './components/Avatar';
-import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare, Truck } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare, Truck, Globe } from 'lucide-react';
 import { SUPABASE_SCHEMA_SQL } from './services/schema';
 import { can, roleLabel } from './services/permissions';
 import { saveAvatar } from './services/avatars';
@@ -29,7 +30,7 @@ import { saveAvatar } from './services/avatars';
 // Capability detail (what a role may DO inside a view) lives in
 // services/permissions.ts and is passed down as props.
 const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
-  ADMIN: [ViewState.DASHBOARD, ViewState.STOCK, ViewState.INVENTORY, ViewState.SUPPLIERS, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
+  ADMIN: [ViewState.DASHBOARD, ViewState.STOCK, ViewState.INVENTORY, ViewState.SUPPLIERS, ViewState.WEBSITE, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES, ViewState.PROFILE],
   INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES, ViewState.PROFILE],
@@ -981,6 +982,7 @@ const App = () => {
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.SUPPLIERS} icon={Truck} label="Suppliers" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
+          <NavItem viewTarget={ViewState.WEBSITE} icon={Globe} label="Website Admin" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
           <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
         </nav>
@@ -1012,6 +1014,7 @@ const App = () => {
               {view === ViewState.SUPERVISOR && 'Sales Overview'}
               {view === ViewState.STOCK && 'Stock Control'}
               {view === ViewState.SUPPLIERS && 'Suppliers'}
+              {view === ViewState.WEBSITE && 'Website Admin'}
               {view === ViewState.MESSAGES && 'Messages'}
             </h1>
           </div>
@@ -1203,6 +1206,8 @@ const App = () => {
                 onOpenProductForm={(prod) => { setInventoryOpenProductId(prod.id); setView(ViewState.INVENTORY); }}
               />
             )}
+
+            {view === ViewState.WEBSITE && currentUser.role === 'ADMIN' && <WebsiteAdmin />}
 
             {view === ViewState.SUPPLIERS && (currentUser.role === 'ADMIN' || currentUser.role === 'STOCK_MANAGER') && (
               <Suppliers
