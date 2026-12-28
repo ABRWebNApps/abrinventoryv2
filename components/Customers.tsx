@@ -10,9 +10,11 @@ interface CustomersProps {
   onDeleteCustomer: (id: string) => void;
   // False for the Inventory Manager: no "Add Customer" button and no create path.
   canCreate?: boolean;
+  // False for roles without customers.delete: no delete button, no delete path.
+  canDelete?: boolean;
 }
 
-export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer, canCreate = true }) => {
+export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer, canCreate = true, canDelete = true }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -119,9 +121,11 @@ export const Customers: React.FC<CustomersProps> = ({ customers, onAddCustomer, 
                 <button onClick={() => openEdit(customer)} className="text-gray-400 hover:text-brand-gold transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg" title="Edit customer">
                   <Pencil size={18} />
                 </button>
-                <button onClick={() => onDeleteCustomer(customer.id)} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                  <Trash2 size={18} />
-                </button>
+                {canDelete && (
+                  <button onClick={() => onDeleteCustomer(customer.id)} className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors p-2 bg-gray-50 dark:bg-gray-700 rounded-lg" title="Remove customer">
+                    <Trash2 size={18} />
+                  </button>
+                )}
               </div>
             </div>
           </div>

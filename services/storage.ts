@@ -434,6 +434,7 @@ export const api = {
   },
 
   async deleteCustomer(id: string): Promise<void> {
+    requireCap('customers.delete', 'Your role cannot remove customers.');
     if (isSupabaseConfigured()) {
       try { 
         const { error } = await supabase.from('profiles').delete().eq('id', id);

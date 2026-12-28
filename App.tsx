@@ -34,7 +34,7 @@ const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
   INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES, ViewState.PROFILE],
   // No INVENTORY: a supervisor reads the inventory overview from Reports, it
   // never manages stock or product records.
-  SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
+  SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
   STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
 };
 
@@ -502,6 +502,10 @@ const App = () => {
   };
 
   const handleDeleteCustomer = async (id: string) => {
+    // Same capability the Customers page and api.deleteCustomer enforce.
+    if (!currentUser || !can(currentUser.role, 'customers.delete')) {
+      throw new Error('Your role cannot remove customers.');
+    }
     setCustomers(prev => prev.filter(c => c.id !== id));
     await api.deleteCustomer(id);
   };
@@ -962,7 +966,7 @@ const App = () => {
           <NavItem viewTarget={ViewState.DASHBOARD} icon={LayoutDashboard} label="Overview" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.SALES} icon={ShoppingCart} label="Sales / POS" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR']} />
-          <NavItem viewTarget={ViewState.CUSTOMERS} icon={Users} label="Customers" allowedRoles={['ADMIN', 'SALES_REP']} />
+          <NavItem viewTarget={ViewState.CUSTOMERS} icon={Users} label="Customers" allowedRoles={['ADMIN', 'SALES_REP', 'SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.REPORTS} icon={FileText} label="Reports" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.STAFF} icon={Shield} label="Staff" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SETTINGS} icon={SettingsIcon} label="Settings" allowedRoles={['ADMIN']} />
@@ -1141,9 +1145,10 @@ const App = () => {
             {view === ViewState.SALES && ROLE_ACCESS[currentUser.role].includes(ViewState.SALES) &&
               <PointOfSale products={products} customers={customers} onRecordSale={handleRecordSale} onAddCustomer={handleAddCustomer} settings={settings} currentUser={currentUser} sales={sales} units={units} />}
             
-            {view === ViewState.CUSTOMERS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP') && 
+            {view === ViewState.CUSTOMERS && (currentUser.role === 'ADMIN' || currentUser.role === 'SALES_REP' || currentUser.role === 'SALES_SUPERVISOR') && 
               <Customers customers={customers} onAddCustomer={handleAddCustomer} onUpdateCustomer={handleUpdateCustomer} onDeleteCustomer={handleDeleteCustomer}
-                canCreate={can(currentUser.role, 'customers.create')} />}
+                canCreate={can(currentUser.role, 'customers.create')}
+                canDelete={can(currentUser.role, 'customers.delete')} />}
             
             {view === ViewState.REPORTS && ROLE_ACCESS[currentUser.role].includes(ViewState.REPORTS) &&
               <Reports sales={sales} products={products} isDarkMode={isDarkMode} settings={settings}

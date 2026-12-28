@@ -52,7 +52,8 @@ export type Capability =
   | 'messages.send'
   | 'messages.broadcast'
   | 'suppliers.create'
-  | 'customers.create';
+  | 'customers.create'
+  | 'customers.delete';
 
 const ALL: Capability[] = [
   'products.add', 'products.edit', 'products.delete', 'products.cost',
@@ -60,7 +61,7 @@ const ALL: Capability[] = [
   'reports.sales', 'reports.daily', 'reports.inventory',
   'staff.manage', 'settings.manage',
   'messages.send', 'messages.broadcast',
-  'suppliers.create', 'customers.create',
+  'suppliers.create', 'customers.create', 'customers.delete',
 ];
 
 export const ROLE_CAPABILITIES: Record<UserRole, Capability[]> = {
@@ -76,9 +77,9 @@ export const ROLE_CAPABILITIES: Record<UserRole, Capability[]> = {
   // inventory overview) — but NO inventory management: no products.add/edit/
   // delete, no cost, and no staff creation. The Inventory page itself is not
   // in SALES_SUPERVISOR's ROLE_ACCESS.
-  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'reports.inventory', 'messages.send', 'customers.create'],
+  SALES_SUPERVISOR: ['sales.initiate', 'sales.summary', 'reports.sales', 'reports.daily', 'reports.inventory', 'messages.send', 'customers.create', 'customers.delete'],
   // Initiate sales only (it may OPEN the till, but cannot complete a sale).
-  SALES_REP: ['sales.initiate', 'messages.send', 'customers.create'],
+  SALES_REP: ['sales.initiate', 'messages.send', 'customers.create', 'customers.delete'],
   // Add new inventory only. No pricing/detail edits, no delete, no reports.
   INVENTORY_REP: ['products.add', 'messages.send', 'customers.create'],
 };
