@@ -89,7 +89,6 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
     setNewBrand('');
     setShowNewBrand(false);
   };
-  const brandsForCategory = brands.filter(b => !formData.category || b.category === formData.category);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -146,6 +145,11 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
     vendorPrice: 0,
     isPublished: false, slug: '', webTitle: '', webDescription: '', webImages: [], compareAtPrice: undefined, allowOversell: false, isFeatured: false
   });
+
+  // Derived from formData, so it must be declared AFTER it — referencing
+  // formData at the top of the component body throws a TDZ error at render and
+  // blanks the whole Inventory page.
+  const brandsForCategory = brands.filter(b => !formData.category || b.category === formData.category);
 
   // A saved unit is findable from the main search box too, by its IMEI,
   // serial or Unit ID - scanning a phone's IMEI at the counter should land on
