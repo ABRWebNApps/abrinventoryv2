@@ -740,7 +740,9 @@ const App = () => {
           : 'text-brand-muted hover:bg-white/5 hover:text-brand-text'
         }`}
       >
-        <Icon size={20} className={view === viewTarget ? 'text-white' : 'text-brand-muted group-hover:text-brand-text'} />
+        {/* Active item sits on the gold/light pill, so the icon must match the
+            label's dark ink — a white icon vanished into it. */}
+        <Icon size={20} className={view === viewTarget ? 'text-brand-navy' : 'text-brand-muted group-hover:text-brand-text'} />
         <span className={`font-medium flex-1 text-left ${!isSidebarOpen && !isMobile ? 'hidden' : 'block'}`}>{label}</span>
         {!!badge && badge > 0 && (
           <span className={`min-w-5 h-5 px-1.5 flex items-center justify-center rounded-full text-[10px] font-bold ${
