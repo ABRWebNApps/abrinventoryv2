@@ -563,6 +563,38 @@ export const api = {
     return supplier;
   },
 
+  async updateSupplier(id: string, payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }): Promise<void> {
+    requireCap('suppliers.create', 'Your role cannot edit suppliers.');
+    if (!isSupabaseConfigured()) return;
+    const row: Record<string, any> = {
+      name: (payload.name || '').trim(),
+      contact_name: (payload.contactName || '').trim(),
+      phone: (payload.phone || '').trim(),
+      phone2: (payload.phone2 || '').trim(),
+      email: (payload.email || '').trim(),
+      tax_id: (payload.taxId || '').trim(),
+      address: (payload.address || '').trim(),
+      state: (payload.state || '').trim(),
+      banks: (payload.banks || [])
+        .map(b => ({
+          bankName: (b.bankName || '').trim(),
+          accountNumber: (b.accountNumber || '').trim(),
+          accountName: (b.accountName || '').trim(),
+        }))
+        .filter(b => b.bankName && b.accountNumber && b.accountName),
+    };
+    let { error } = await supabase.from('suppliers').update(row).eq('id', id);
+    // Same tolerance as createSupplier: a missing `banks` column must not block edits.
+    if (error && ((error as any).code === 'PGRST204' || (error as any).code === '42703')) {
+      const { banks: _bk, ...noBanks } = row;
+      ({ error } = await supabase.from('suppliers').update(noBanks).eq('id', id));
+    }
+    if (error) {
+      if ((error as any).code === '23505') throw new Error('A supplier with that name already exists.');
+      throw new Error(error.message || 'Failed to update supplier.');
+    }
+  },
+
   // ── Receiving banks for Transfer payments (0011) ──────────────────
   async getReceivingBanks(): Promise<ReceivingBank[]> {
     if (!isSupabaseConfigured()) return [];

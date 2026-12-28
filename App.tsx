@@ -5,6 +5,7 @@ import { IDLE_TIMEOUT_MS, readSessionUser, writeSessionUser, clearSessionUser, p
 import { supabase, isSupabaseConfigured } from './services/supabase';
 import { dbToProduct, dbToUnit } from './services/storage';
 import { Dashboard } from './components/Dashboard';
+import { Suppliers } from './components/Suppliers';
 import { Inventory } from './components/Inventory';
 import { PointOfSale } from './components/PointOfSale';
 import { Customers } from './components/Customers';
@@ -18,7 +19,7 @@ import { CustomerDisplayScreen } from './components/CustomerDisplayScreen';
 import { Messages } from './components/Messages';
 import { Profile } from './components/Profile';
 import { Avatar } from './components/Avatar';
-import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Users, Menu, FileText, Moon, Sun, Settings as SettingsIcon, X, LogOut, User as UserIcon, Shield, Bell, AlertCircle, WifiOff, Loader2, RefreshCw, Database, Copy, Check, TrendingUp, Boxes, MessageSquare, Truck } from 'lucide-react';
 import { SUPABASE_SCHEMA_SQL } from './services/schema';
 import { can, roleLabel } from './services/permissions';
 import { saveAvatar } from './services/avatars';
@@ -28,14 +29,14 @@ import { saveAvatar } from './services/avatars';
 // Capability detail (what a role may DO inside a view) lives in
 // services/permissions.ts and is passed down as props.
 const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
-  ADMIN: [ViewState.DASHBOARD, ViewState.STOCK, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
+  ADMIN: [ViewState.DASHBOARD, ViewState.STOCK, ViewState.INVENTORY, ViewState.SUPPLIERS, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES, ViewState.PROFILE],
   INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES, ViewState.PROFILE],
   // No INVENTORY: a supervisor reads the inventory overview from Reports, it
   // never manages stock or product records.
   SALES_SUPERVISOR: [ViewState.SUPERVISOR, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
-  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
+  STOCK_MANAGER: [ViewState.STOCK, ViewState.INVENTORY, ViewState.SUPPLIERS, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
 };
 
 const defaultViewFor = (role: UserRole): ViewState => {
@@ -60,6 +61,8 @@ const App = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  // Set when Stock Control asks for the product form; Inventory opens it.
+  const [inventoryOpenProductId, setInventoryOpenProductId] = useState<string | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULTS.SETTINGS);
   const [users, setUsers] = useState<User[]>([]);
@@ -484,6 +487,13 @@ const App = () => {
   };
 
   // Inventory Manager (and Director) create suppliers here.
+  const handleUpdateSupplier = async (id: string, payload: any) => {
+    await api.updateSupplier(id, payload);
+    const clean = (payload.banks || []).filter((b: any) => b.bankName && b.accountNumber && b.accountName);
+    setSuppliers(prev => prev.map(s => s.id === id ? { ...s, ...payload, banks: clean } : s));
+    if (currentUser) logActivity(currentUser, 'UPDATE_SUPPLIER', `Updated supplier ${payload.name}`);
+  };
+
   const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }) => {
     const created = await api.createSupplier(payload);
     setSuppliers(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
@@ -968,6 +978,7 @@ const App = () => {
           <NavItem viewTarget={ViewState.SETTINGS} icon={SettingsIcon} label="Settings" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
+          <NavItem viewTarget={ViewState.SUPPLIERS} icon={Truck} label="Suppliers" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
           <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
         </nav>
@@ -998,6 +1009,7 @@ const App = () => {
               {view === ViewState.STAFF && 'Staff Management'}
               {view === ViewState.SUPERVISOR && 'Sales Overview'}
               {view === ViewState.STOCK && 'Stock Control'}
+              {view === ViewState.SUPPLIERS && 'Suppliers'}
               {view === ViewState.MESSAGES && 'Messages'}
             </h1>
           </div>
@@ -1130,7 +1142,9 @@ const App = () => {
                 canSeeCost={can(currentUser.role, 'products.cost')}
                 suppliers={suppliers}
                 onAddSupplier={handleAddSupplier}
-                canAddSupplier={can(currentUser.role, 'suppliers.create')} />}
+                canAddSupplier={can(currentUser.role, 'suppliers.create')}
+                openProductId={inventoryOpenProductId}
+                onOpenConsumed={() => setInventoryOpenProductId(null)} />}
             
             {view === ViewState.SALES && ROLE_ACCESS[currentUser.role].includes(ViewState.SALES) &&
               <PointOfSale products={products} customers={customers} onRecordSale={handleRecordSale} onAddCustomer={handleAddCustomer} settings={settings} currentUser={currentUser} sales={sales} units={units} />}
@@ -1184,6 +1198,16 @@ const App = () => {
                 onMarkRead={handleMarkNotificationRead}
                 onMarkAllRead={handleMarkAllNotificationsRead}
                 onAddStockEntry={handleAddStockEntry}
+                onOpenProductForm={(prod) => { setInventoryOpenProductId(prod.id); setView(ViewState.INVENTORY); }}
+              />
+            )}
+
+            {view === ViewState.SUPPLIERS && (currentUser.role === 'ADMIN' || currentUser.role === 'STOCK_MANAGER') && (
+              <Suppliers
+                suppliers={suppliers}
+                onAddSupplier={handleAddSupplier}
+                onUpdateSupplier={handleUpdateSupplier}
+                canManage={can(currentUser.role, 'suppliers.create')}
               />
             )}
 

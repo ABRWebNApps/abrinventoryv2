@@ -31,6 +31,9 @@ interface InventoryProps {
   canDelete?: boolean;
   // Suppliers: Inventory Manager can create suppliers (not customers).
   suppliers?: Supplier[];
+  // Stock Control reuses THIS form: it sets the id it wants opened.
+  openProductId?: string | null;
+  onOpenConsumed?: () => void;
   onAddSupplier?: (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }) => Promise<Supplier>;
   canAddSupplier?: boolean;
 }
@@ -44,7 +47,7 @@ interface ScannedItem {
   description?: string;
 }
 
-export const Inventory: React.FC<InventoryProps> = ({ products, categories, brands = [], onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, onCreateBrand, units, onSaveUnits, canSeeCost = true, canAdd = true, canEdit = true, canDelete = true, suppliers = [], onAddSupplier, canAddSupplier = false }) => {
+export const Inventory: React.FC<InventoryProps> = ({ products, categories, brands = [], onAddProduct, onUpdateProduct, onDeleteProduct, onCreateCategory, onCreateBrand, units, onSaveUnits, canSeeCost = true, canAdd = true, canEdit = true, canDelete = true, suppliers = [], onAddSupplier, canAddSupplier = false, openProductId = null, onOpenConsumed }) => {
   const [searchTerm, setSearchTerm] = useState('');
   // Suppliers modal (add supplier) — Inventory Manager / Director only.
   const [showSuppliers, setShowSuppliers] = useState(false);
@@ -151,6 +154,15 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
   // formData at the top of the component body throws a TDZ error at render and
   // blanks the whole Inventory page.
   const brandsForCategory = brands.filter(b => !formData.category || b.category === formData.category);
+
+  // Stock Control's "Add stock" lands here: open the same add/edit form.
+  React.useEffect(() => {
+    if (!openProductId) return;
+    const target = products.find(pr => pr.id === openProductId);
+    if (target) handleOpenModal(target);
+    onOpenConsumed && onOpenConsumed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openProductId]);
 
   // A saved unit is findable from the main search box too, by its IMEI,
   // serial or Unit ID - scanning a phone's IMEI at the counter should land on

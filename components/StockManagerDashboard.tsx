@@ -12,6 +12,8 @@ interface Props {
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
   onAddStockEntry: (product: Product, quantity: number, note: string) => Promise<void>;
+  // Opens the SAME add/edit product form the Inventory page uses.
+  onOpenProductForm?: (product: Product) => void;
 }
 
 interface StockForm { productId: string; quantity: string; note: string; }
@@ -21,7 +23,7 @@ const isLow = (p: Product) => p.stock <= (p.lowStockThreshold ?? 10);
 // Stock Manager dashboard: inventory only. No cost prices, no sales revenue,
 // no admin settings — just what a stockroom lead needs.
 export const StockManagerDashboard: React.FC<Props> = ({
-  products, sales, notifications, movements, onMarkRead, onMarkAllRead, onAddStockEntry
+  products, sales, notifications, movements, onMarkRead, onMarkAllRead, onAddStockEntry, onOpenProductForm
 }) => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
@@ -134,7 +136,7 @@ export const StockManagerDashboard: React.FC<Props> = ({
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className={`text-sm font-bold ${p.stock === 0 ? 'text-red-500' : 'text-amber-500'}`}>{p.stock} left</span>
-                    <button onClick={() => openEntry(p)}
+                    <button onClick={() => (onOpenProductForm ? onOpenProductForm(p) : openEntry(p))}
                       className="px-3 py-1.5 rounded-lg bg-brand-gold/10 text-brand-gold text-xs font-medium hover:bg-brand-gold/20 flex items-center gap-1">
                       <Plus size={14} /> Restock
                     </button>
@@ -210,7 +212,7 @@ export const StockManagerDashboard: React.FC<Props> = ({
                     }`}>{isLow(p) ? 'Low' : 'OK'}</span>
                   </td>
                   <td className="px-5 py-3 text-right">
-                    <button onClick={() => openEntry(p)} className="text-brand-gold text-xs font-medium hover:underline">Add stock</button>
+                    <button onClick={() => (onOpenProductForm ? onOpenProductForm(p) : openEntry(p))} className="text-brand-gold text-xs font-medium hover:underline">Add stock</button>
                   </td>
                 </tr>
               ))}
