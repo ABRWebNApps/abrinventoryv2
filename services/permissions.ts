@@ -101,6 +101,10 @@ export const can = (role: UserRole | string | null | undefined, cap: Capability)
 // spelling still resolves to a real role instead of falling through to "no
 // permissions".
 const ROLE_ALIASES: Record<string, UserRole> = {
+  // ADMIN itself must be mapped: without this entry normalizeRole('ADMIN')
+  // fell through to the SALES_REP default and every requireCap() rejected
+  // the Director.
+  ADMIN: 'ADMIN',
   DIRECTOR: 'ADMIN',
   ADMINISTRATOR: 'ADMIN',
   SALES_MANAGER: 'SALES_MANAGER',
