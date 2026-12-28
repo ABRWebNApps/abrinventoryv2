@@ -31,7 +31,7 @@ interface InventoryProps {
   canDelete?: boolean;
   // Suppliers: Inventory Manager can create suppliers (not customers).
   suppliers?: Supplier[];
-  onAddSupplier?: (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }) => Promise<Supplier>;
+  onAddSupplier?: (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }) => Promise<Supplier>;
   canAddSupplier?: boolean;
 }
 
@@ -48,7 +48,8 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
   const [searchTerm, setSearchTerm] = useState('');
   // Suppliers modal (add supplier) — Inventory Manager / Director only.
   const [showSuppliers, setShowSuppliers] = useState(false);
-  const [supplierForm, setSupplierForm] = useState({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '' });
+  const emptyBank = { bankName: '', accountNumber: '', accountName: '' };
+  const [supplierForm, setSupplierForm] = useState({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '', banks: [{ ...emptyBank }] });
   const [supplierSaving, setSupplierSaving] = useState(false);
   const [supplierError, setSupplierError] = useState('');
 
@@ -61,7 +62,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
     setSupplierSaving(true);
     try {
       await onAddSupplier(supplierForm);
-      setSupplierForm({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '' });
+      setSupplierForm({ name: '', contactName: '', phone: '', phone2: '', email: '', taxId: '', address: '', state: '', banks: [{ ...emptyBank }] });
     } catch (e: any) {
       setSupplierError(e?.message || 'Failed to save supplier.');
     } finally {
@@ -1692,6 +1693,7 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
                   <p className="font-medium text-brand-text">{s.name}</p>
                   <p className="text-xs text-brand-muted">
                     {[s.contactName, s.phone, s.phone2, s.email, s.taxId, s.address, s.state].filter(Boolean).join(' · ') || 'No contact details'}
+                    {(s.banks || []).length > 0 && ` · ${(s.banks || []).length} bank acct${(s.banks || []).length > 1 ? 's' : ''}`}
                   </p>
                 </div>
               ))}
@@ -1732,6 +1734,40 @@ export const Inventory: React.FC<InventoryProps> = ({ products, categories, bran
               <div>
                 <label className="block text-xs font-medium text-brand-text/80 mb-1">State</label>
                 <input type="text" className="w-full px-3 py-2.5 border border-gray-700 bg-brand-surface text-brand-text rounded-xl outline-none" value={supplierForm.state} onChange={e => setSupplierForm({ ...supplierForm, state: e.target.value })} />
+              </div>
+
+              {/* Bank accounts — a supplier can pay/receive through several banks. */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-brand-text/80">Bank accounts</p>
+                  <button type="button" onClick={() => setSupplierForm({ ...supplierForm, banks: [...supplierForm.banks, { ...emptyBank }] })}
+                    className="text-xs font-bold text-brand-gold hover:text-brand-gold-dark">+ Add bank</button>
+                </div>
+                {supplierForm.banks.map((b, i) => (
+                  <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end bg-brand-navy/40 border border-gray-700 rounded-xl p-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-brand-text/70 mb-1">Bank name</label>
+                      <input type="text" className="w-full px-3 py-2 border border-gray-700 bg-brand-surface text-brand-text rounded-lg outline-none"
+                        value={b.bankName} onChange={e => setSupplierForm({ ...supplierForm, banks: supplierForm.banks.map((x, j) => j === i ? { ...x, bankName: e.target.value } : x) })} />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-brand-text/70 mb-1">Account number</label>
+                      <input type="text" inputMode="numeric" className="w-full px-3 py-2 border border-gray-700 bg-brand-surface text-brand-text rounded-lg outline-none"
+                        value={b.accountNumber} onChange={e => setSupplierForm({ ...supplierForm, banks: supplierForm.banks.map((x, j) => j === i ? { ...x, accountNumber: e.target.value } : x) })} />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <label className="block text-[11px] font-medium text-brand-text/70 mb-1">Account name</label>
+                        <input type="text" className="w-full px-3 py-2 border border-gray-700 bg-brand-surface text-brand-text rounded-lg outline-none"
+                          value={b.accountName} onChange={e => setSupplierForm({ ...supplierForm, banks: supplierForm.banks.map((x, j) => j === i ? { ...x, accountName: e.target.value } : x) })} />
+                      </div>
+                      {supplierForm.banks.length > 1 && (
+                        <button type="button" title="Remove bank" onClick={() => setSupplierForm({ ...supplierForm, banks: supplierForm.banks.filter((_, j) => j !== i) })}
+                          className="p-2 mb-0.5 text-gray-400 hover:text-red-400"><Trash2 size={16} /></button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
               {supplierError && <p className="text-xs text-red-500">{supplierError}</p>}
               <div className="flex gap-3 pt-1">

@@ -100,13 +100,9 @@ const App = () => {
   const notificationRef = useRef<HTMLDivElement>(null);
   
   // Theme Management
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('theme');
-      return savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
-    return false;
-  });
+  // Dark mode only — the light theme had a contrast problem, so the switch is
+  // gone and the app always runs dark on every browser and device.
+  const [isDarkMode] = useState(true);
 
   // Load Data Async
   const loadData = async () => {
@@ -488,7 +484,7 @@ const App = () => {
   };
 
   // Inventory Manager (and Director) create suppliers here.
-  const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }) => {
+  const handleAddSupplier = async (payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }) => {
     const created = await api.createSupplier(payload);
     setSuppliers(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
     if (currentUser) logActivity(currentUser, 'ADD_SUPPLIER', `Added supplier ${created.name}`);
@@ -922,7 +918,7 @@ const App = () => {
   }
 
   if (!currentUser) {
-    return <LandingPage onLogin={handleLogin} notice={authNotice} isDarkMode={isDarkMode} toggleTheme={() => setIsDarkMode(!isDarkMode)} />;
+    return <LandingPage onLogin={handleLogin} notice={authNotice} isDarkMode={isDarkMode} toggleTheme={() => {}} />;
   }
 
   // --- RENDER MAIN APP ---
@@ -976,14 +972,8 @@ const App = () => {
           <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
         </nav>
 
-        <div className="p-4 border-t border-gray-800 space-y-2">
-          <button 
-            onClick={() => setIsDarkMode(!isDarkMode)}
-            className={`w-full flex items-center ${isSidebarOpen || isMobile ? 'justify-start px-4' : 'justify-center'} py-3 rounded-xl text-brand-muted hover:bg-white/5 transition-colors`}
-          >
-            {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-            {(isSidebarOpen || isMobile) && <span className="ml-3 font-medium">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>}
-          </button>
+        <div className="p-4 border-t border-gray-800 space-y-2 text-[11px] text-brand-muted/70 text-center">
+          ABR POS · v2
         </div>
       </aside>
 
@@ -1166,7 +1156,7 @@ const App = () => {
                 settings={settings} 
                 onSaveSettings={handleUpdateSettings} 
                 isDarkMode={isDarkMode} 
-                onToggleTheme={() => setIsDarkMode(!isDarkMode)}
+                onToggleTheme={() => {}}
                 onExportData={handleExportData}
                 onResetData={handleResetData}
               />

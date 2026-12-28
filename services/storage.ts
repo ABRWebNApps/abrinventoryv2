@@ -496,6 +496,7 @@ export const api = {
           taxId: row.tax_id || '',
           address: row.address || '',
           state: row.state || '',
+          banks: Array.isArray(row.banks) ? row.banks : [],
           createdAt: row.created_at || undefined,
         }));
       }
@@ -503,7 +504,7 @@ export const api = {
     return [];
   },
 
-  async createSupplier(payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string }): Promise<Supplier> {
+  async createSupplier(payload: { name: string; contactName?: string; phone?: string; phone2?: string; email?: string; taxId?: string; address?: string; state?: string; banks?: { bankName: string; accountNumber: string; accountName: string }[] }): Promise<Supplier> {
     requireCap('suppliers.create', 'Your role cannot add suppliers.');
     const cleanName = (payload.name || '').trim();
     if (!cleanName) throw new Error('Supplier name is required.');
@@ -521,6 +522,14 @@ export const api = {
       taxId: (payload.taxId || '').trim(),
       address,
       state: (payload.state || '').trim(),
+      // Only accounts with all three fields filled are kept.
+      banks: (payload.banks || [])
+        .map(b => ({
+          bankName: (b.bankName || '').trim(),
+          accountNumber: (b.accountNumber || '').trim(),
+          accountName: (b.accountName || '').trim(),
+        }))
+        .filter(b => b.bankName && b.accountNumber && b.accountName),
     };
     if (!isSupabaseConfigured()) return supplier;
     const row: Record<string, any> = {
@@ -533,8 +542,14 @@ export const api = {
       tax_id: supplier.taxId,
       address: supplier.address,
       state: supplier.state,
+      banks: supplier.banks,
     };
     let { error } = await supabase.from('suppliers').insert(row);
+    // 0014 not pasted yet -> retry without `banks`, then without 0012's columns.
+    if (error && ((error as any).code === 'PGRST204' || (error as any).code === '42703')) {
+      const { banks: _bk, ...noBanks } = row;
+      ({ error } = await supabase.from('suppliers').insert(noBanks));
+    }
     // 0012 not pasted yet -> retry without the new columns so saving still works.
     if (error && ((error as any).code === 'PGRST204' || (error as any).code === '42703')) {
       const { phone2: _p2, tax_id: _tax, state: _st, ...legacy } = row;

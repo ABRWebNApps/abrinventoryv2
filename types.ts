@@ -64,6 +64,12 @@ export interface Brand {
   category: string;
 }
 
+export interface SupplierBank {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+}
+
 export interface Supplier {
   id: string;
   name: string;
@@ -74,6 +80,8 @@ export interface Supplier {
   taxId?: string;
   address?: string;
   state?: string;
+  // A supplier can hold several accounts (one per bank).
+  banks?: SupplierBank[];
   createdAt?: string;
 }
 

@@ -119,9 +119,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, notice, isDar
           </div>
           
           <div className="flex items-center gap-4">
-            <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/5 transition-colors">
-              {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
             <button 
               onClick={() => setAuthModalOpen(true)}
               className="font-medium text-brand-text/70 hover:text-brand-gold hover:text-brand-gold transition-colors"
