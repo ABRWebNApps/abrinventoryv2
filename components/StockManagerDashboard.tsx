@@ -83,14 +83,6 @@ export const StockManagerDashboard: React.FC<Props> = ({
 
   return (
     <div className="space-y-6 animate-fade-in pb-8">
-      {/* Actions */}
-      <div className="flex flex-wrap gap-3">
-        <button onClick={() => openEntry()}
-          className="flex items-center gap-2 px-4 py-2.5 bg-brand-gold text-brand-navy rounded-xl text-sm font-bold hover:bg-brand-gold-dark transition-colors">
-          <Plus size={18} /> Add Stock Entry
-        </button>
-      </div>
-
       {/* Notifications */}
       <div className="bg-brand-surface rounded-2xl border border-gray-800 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">

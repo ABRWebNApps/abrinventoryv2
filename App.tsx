@@ -28,7 +28,7 @@ import { saveAvatar } from './services/avatars';
 // Capability detail (what a role may DO inside a view) lives in
 // services/permissions.ts and is passed down as props.
 const ROLE_ACCESS: Record<UserRole, ViewState[]> = {
-  ADMIN: [ViewState.DASHBOARD, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
+  ADMIN: [ViewState.DASHBOARD, ViewState.STOCK, ViewState.INVENTORY, ViewState.SALES, ViewState.CUSTOMERS, ViewState.REPORTS, ViewState.STAFF, ViewState.SETTINGS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_MANAGER: [ViewState.SALES, ViewState.REPORTS, ViewState.MESSAGES, ViewState.PROFILE],
   SALES_REP: [ViewState.SALES, ViewState.CUSTOMERS, ViewState.MESSAGES, ViewState.PROFILE],
   INVENTORY_REP: [ViewState.INVENTORY, ViewState.SALES, ViewState.MESSAGES, ViewState.PROFILE],
@@ -967,7 +967,7 @@ const App = () => {
           <NavItem viewTarget={ViewState.STAFF} icon={Shield} label="Staff" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SETTINGS} icon={SettingsIcon} label="Settings" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
-          <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['STOCK_MANAGER']} />
+          <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
           <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
         </nav>
@@ -1174,7 +1174,7 @@ const App = () => {
               />
             )}
 
-            {view === ViewState.STOCK && currentUser.role === 'STOCK_MANAGER' && (
+            {view === ViewState.STOCK && (currentUser.role === 'STOCK_MANAGER' || currentUser.role === 'ADMIN') && (
               <StockManagerDashboard
                 products={products}
                 sales={sales}
