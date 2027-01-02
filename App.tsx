@@ -973,15 +973,15 @@ const App = () => {
 
         <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto custom-scrollbar">
           <NavItem viewTarget={ViewState.DASHBOARD} icon={LayoutDashboard} label="Overview" allowedRoles={['ADMIN']} />
-          <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.SALES} icon={ShoppingCart} label="Sales / POS" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR']} />
           <NavItem viewTarget={ViewState.CUSTOMERS} icon={Users} label="Customers" allowedRoles={['ADMIN', 'SALES_REP', 'SALES_SUPERVISOR']} />
+          <NavItem viewTarget={ViewState.INVENTORY} icon={Package} label="Inventory" allowedRoles={['ADMIN', 'INVENTORY_REP', 'STOCK_MANAGER']} />
+          <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
+          <NavItem viewTarget={ViewState.SUPPLIERS} icon={Truck} label="Suppliers" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.REPORTS} icon={FileText} label="Reports" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.STAFF} icon={Shield} label="Staff" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SETTINGS} icon={SettingsIcon} label="Settings" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.SUPERVISOR} icon={TrendingUp} label="Sales Overview" allowedRoles={['SALES_SUPERVISOR']} />
-          <NavItem viewTarget={ViewState.STOCK} icon={Boxes} label="Stock Control" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
-          <NavItem viewTarget={ViewState.SUPPLIERS} icon={Truck} label="Suppliers" allowedRoles={['ADMIN', 'STOCK_MANAGER']} />
           <NavItem viewTarget={ViewState.WEBSITE} icon={Globe} label="Website Admin" allowedRoles={['ADMIN']} />
           <NavItem viewTarget={ViewState.MESSAGES} icon={MessageSquare} label="Messages" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} badge={unreadMessages} />
           <NavItem viewTarget={ViewState.PROFILE} icon={UserIcon} label="My Profile" allowedRoles={['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INVENTORY_REP', 'SALES_SUPERVISOR', 'STOCK_MANAGER']} />
