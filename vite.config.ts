@@ -10,6 +10,16 @@ export default defineConfig(({ mode }) => {
         host: '0.0.0.0',
       },
       plugins: [react()],
+      // Two entries: storefront (shop.html -> /) and the POS admin app
+      // (index.html -> /admin). Same Supabase project, shared components.
+      build: {
+        rollupOptions: {
+          input: {
+            shop: path.resolve(__dirname, 'shop.html'),
+            admin: path.resolve(__dirname, 'index.html'),
+          },
+        },
+      },
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)

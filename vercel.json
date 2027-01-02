@@ -1,8 +1,20 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/",
+      "destination": "/shop.html"
+    },
+    {
+      "source": "/admin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/((?!assets/|shop\\.html|index\\.html|abrlogo|manifest|favicon|.*\\.[a-z0-9]{2,5}$).*)",
+      "destination": "/shop.html"
     }
   ]
 }
